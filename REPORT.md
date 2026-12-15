@@ -32,34 +32,39 @@ When the game runs as a Claude artifact, the page sits in a sandboxed iframe tha
 
 ## 5. Drift test results
 
-`tests/drift_test.js` drives the kart with scripted inputs on an open surface (walls off) and records what the physics does. Results are in `tests/drift-test-results.json`.
+`tests/drift_test.js` drives the kart with scripted inputs on an open surface (walls off) and records what the physics does. Results are in `tests/drift-test-results.json`. Figures below are after the 15 Dec loose-surface grip update (section 5.1).
 
 | Test | Tarmac | Gravel | Mud |
 |---|---|---|---|
-| Speed after 4 s full-throttle launch | 97.6 km/h | 65.9 km/h | 34.4 km/h |
-| Time in wheelspin during launch | 0 s | 3.73 s | 3.83 s |
-| Steady corner, lateral g | 0.95 g | 0.67 g | 0.08 g |
-| Power drift held (12–45° slip) out of 6 s | 0 s | 2.91 s | 2.85 s |
-| Average drift angle | 2.8° | 9.9° | 21.6° |
-| Spun out during drift test | No | No | Yes |
-| Slip angle 1.2 s after lifting off throttle | 0.2° | −0.6° | 0° |
-| Full throttle + steer with no counter-steer | −4.6° | −75.5° (spins) | −72.6° (spins) |
-| Handbrake turn from 40 km/h, yaw | 166° | 136° | 94° |
+| Speed after 4 s full-throttle launch | 99 km/h | 60.9 km/h | 33.3 km/h |
+| Time in wheelspin during launch | 1.0 s | 3.8 s | 3.9 s |
+| Steady corner, lateral g | 0.94 g | 0.65 g | 0.44 g |
+| Power drift held (12–45° slip) out of 6 s | 0 s | 2.8 s | 3.0 s |
+| Average drift angle | 2.9° | 10.4° | 12.5° |
+| Spun out during drift test | No | No | No |
+| Slip angle 1.2 s after lifting off throttle | 0.2° | −0.1° | −61° (spins) |
+| Full throttle + steer with no counter-steer | −4° | −40° | −48° |
+| Handbrake turn from 40 km/h, yaw | 169° | 129° | 86° |
 
-**What this shows**
+### 5.1 Catching a slide with throttle and counter-steer (15 Dec)
 
-- Tarmac grips: the kart can't be powered into a slide, which is right for a high-grip surface.
-- Gravel behaves like real loose-surface driving: the rear steps out under power, a held drift is possible with counter-steer and throttle control, and the kart spins if the driver doesn't counter-steer.
-- Mud is the hardest surface: very low grip and the scripted driver spun, so it's a good advanced exercise.
-- Lifting off the throttle brings the rear back in line on every surface, so the car is recoverable.
-- Handbrake turns rotate the kart strongly on every surface, most on tarmac.
+The expected technique on dirt: the rear steps out under power, the driver steers the other way (front wheels pointed where the kart is travelling) while staying on the throttle, the slide is held, and the kart straightens as the throttle is eased. `tests/drift_catch_test.js` checks exactly this with a reactive "human" driver.
+
+**Before the fix**, the kart spun in 10 of 12 catch attempts (4 of 6 on gravel), even with correct counter-steer. Two causes: on gravel and mud the tyre lost too much side grip once it slid past its peak, and a spinning rear tyre kept only about 30% of its side grip. Mud at just 35% throttle in a steady corner slid to 78°.
+
+**Fix:** on loose surfaces the tyre now keeps close to its peak grip when sliding (it ploughs into the gravel or mud, as real tyres do), and wheelspin costs less side grip. Tarmac is unchanged (every tarmac test result is identical).
+
+**After the fix:**
+
+- **Gravel:** 0 of 6 spins. Throttle + counter-steer holds the slide at 12–25°, and easing the throttle brings the kart straight. Too much opposite lock for too long still flicks the kart into a slide the other way, like a real tank-slapper.
+- **Mud:** still spins at 50% throttle or more and is only catchable with gentle throttle. Lifting off suddenly mid-slide at speed spins the kart. That makes mud the advanced lesson: smooth, light throttle.
 
 ![Gravel drift trace](tests/drift-test-gravel.png)
 
 ## 6. Next steps
 
 1. Test gyro steering and Enter VR on real devices using the GitHub Pages link (Android Chrome, iPhone Safari, Meta Quest browser).
-2. Tune mud grip so a skilled driver can hold a drift without spinning.
+2. Decide whether mud should be a little more forgiving at medium throttle.
 3. Add structured lessons (launch, braking point, gravel drift, handbrake hairpin) with pass marks from telemetry.
 4. Save driver progress between sessions and compare candidates.
-5. Bundle Three.js locally instead of loading it from a CDN, so the game works offline at the track.
+5. Run the full-lap bot test on the real track again after the grip update.

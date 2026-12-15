@@ -194,8 +194,8 @@ kbd{font:600 12px Barlow,sans-serif;border:1px solid var(--line);border-radius:3
   </aside>
 </div>
 <div id="rep" role="dialog" aria-modal="true" aria-labelledby="repT"><div class="box" id="repBox"></div></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/GLTFLoader.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -400,10 +400,12 @@ function step(dt,inp){
  const Bf=Math.min(BfD,capF),Br=Math.min(BrD,capR);S.lockF=BfD>capF*.98&&Math.abs(S.vx)>2;S.lockR=(BrD>capR*.98||S.hb)&&Math.abs(S.vx)>2;
  const Fb=Bf+Br,roll=sf.roll*P.m*g+P.CdA*v*v;
  // combined slip (friction circle per axle): what drive/brake uses is not available sideways
- const rL=Math.abs(Fx)>Br?Math.abs(Fx):Br,capRl=capR*Math.sqrt(Math.max(1-.72*(rL/capR)**2,0))*(1-.45*S.ws)*(S.lockR?.45:1)+1;
+ // loose ground: a spinning rear tyre keeps more side grip (it digs in), so a power slide can be caught with counter-steer
+ const loose=S.surf!=='tarmac',rL=Math.abs(Fx)>Br?Math.abs(Fx):Br,capRl=capR*Math.sqrt(Math.max(1-(loose?.65:.72)*(rL/capR)**2,0))*(1-(loose?.3:.45)*S.ws)*(S.lockR?.45:1)+1;
  const capFl=capF*Math.sqrt(Math.max(1-.8*(Bf/capF)**2,0))*(S.lockF?.5:1)+1;
- // tyre curve with a peak (~6-8 deg) and lower sliding grip beyond it, so a drift has to be held with throttle and counter-steer
- const tyre=(al,C,cap)=>-cap*Math.sin(1.45*Math.atan(C*al/(1.45*cap)));
+ // tyre curve: on tarmac grip peaks (~6-8 deg) and falls off beyond it; on gravel and mud the tyre ploughs into the surface,
+ // so sliding grip stays close to peak (mud most of all). That is what lets a driver hold and catch a drift.
+ const SHP=S.surf==='tarmac'?1.45:S.surf==='mud'?1.05:1.2;const tyre=(al,C,cap)=>-cap*Math.sin(SHP*Math.atan(C*al/(SHP*cap)));
  const sk=Math.min(1,.35+.65*mu/1.05);const Fyf=tyre(S.af,P.Cf*sk,capFl),Fyr=tyre(S.ar,P.Cr*sk,capRl); // loose surfaces: softer, more progressive slides
  S.beta=Math.abs(S.vx)>2?Math.atan2(S.vy,Math.abs(S.vx)):0;
  // slope: gravity along and across the kart from the ground gradient under it
