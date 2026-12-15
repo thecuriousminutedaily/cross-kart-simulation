@@ -1,0 +1,26 @@
+# Cross Kart Trainer
+
+A browser cross kart racing simulator for training new race candidates, built with Three.js and WebXR.
+
+**Play it:** https://thecuriousminutedaily.github.io/cross-kart-simulation/
+
+![Cross Kart Trainer](docs/realism-preview.png)
+
+## How to drive
+
+- **Keyboard:** W/↑ throttle · S/↓ brake (hold to reverse) · A D/← → steer · Space handbrake · Q/E gears · C camera · R reset
+- **Gamepad:** left stick, RT, LT, A
+- **Phone or tablet:** turn it sideways (or tap Full screen), slide the steering pad at bottom left and hold Gas, Brake or HB. For tilt steering, open the panel, turn on **Gyro steering**, hold the phone like a wheel and tap **Recenter**.
+- **VR:** open the link in a Meta Quest browser and tap **Enter VR**.
+
+## Repo layout
+
+| Path | What it is |
+|---|---|
+| `index.html` | The whole game (one file, loads Three.js r128 from a CDN) |
+| `models/` | Kart, cone and tyre debris models (glTF) |
+| `tests/` | Scripted drift tests and their results |
+| `blender/` | Blender script that builds the cross kart model, plus a preview render |
+| `REPORT.md` | Project report: what was built, findings, test results and next steps |
+
+Hosted with GitHub Pages from the `main` branch.
