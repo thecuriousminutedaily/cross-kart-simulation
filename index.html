@@ -729,7 +729,7 @@ R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);const now=perfor
  sun.position.set(S.x+SUNDIR.x*150,S.y+SUNDIR.y*150,S.z+SUNDIR.z*150);sun.target.position.set(S.x,S.y,S.z);sky.position.set(S.x,0,S.z);
  effects(dt,snK,csK);updP(DUST,dt,1.6,0);updP(CLUMP,dt,.4,9.81);if(rain.visible){rain.position.set(cam.position.x||S.x,(cam.position.y||S.y)-8,cam.position.z||S.z);rain.position.y-=(T.t*14)%11}
  audioTick();
- placeCam(dt);updateLOD();R.render(scene,cam);
+ placeCam(dt);if(MW.head)MW.head.visible=camMode!==1&&!R.xr.isPresenting;updateLOD();R.render(scene,cam);
  placeGhost();uiT+=dt;frame++;if(uiT>.1){uiT=0;const del=deltaBest();trainUI(del,kmh);
   $('spd').firstChild.nodeValue=kmh;$('gearV').textContent=S.gear;$('rpmV').textContent=Math.round(S.rpm/100)*100;$('bR').style.width=Math.min(100,S.rpm/P.red*100)+'%';$('cLap').textContent='Lap '+T.lap+' · gear '+S.gear;$('bT').style.width=S.thr*100+'%';$('bB').style.width=S.brk*100+'%';
   const sw=Math.abs(S.st)*50;Object.assign($('bS').style,{width:sw+'%',left:(S.st>0?50-sw:50)+'%'});
@@ -767,7 +767,8 @@ function mergeKart(root){root.updateMatrixWorld(true);const parts=[];root.traver
  const px=new Uint8Array(mats.length*4);mats.forEach((m,i)=>px.set([255,Math.round(m.roughness*255),Math.round(m.metalness*255),255],i*4));
  const lut=new THREE.DataTexture(px,mats.length,1,THREE.RGBAFormat);lut.needsUpdate=true;
  const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1,roughnessMap:lut,metalnessMap:lut,side:mats[0].side});
- const groups=new Map(),wheel=o=>{for(let p=o;p&&p!==root;p=p.parent)if(/^wheel-(front|back)-(left|right)$/.test(p.name))return p;return root};
+ const head=new THREE.Group();root.add(head);head.updateMatrixWorld(true);MW.head=head; // own piece: hidden when the camera is inside the helmet
+ const groups=new Map(),wheel=o=>{if(/^(helmet|visor|neck)/.test(o.name))return head;for(let p=o;p&&p!==root;p=p.parent)if(/^wheel-(front|back)-(left|right)$/.test(p.name))return p;return root};
  for(const o of parts){const w=wheel(o);if(!groups.has(w))groups.set(w,[]);groups.get(w).push(o)}
  for(const[owner,list]of groups){const inv=owner.matrixWorld.clone().invert(),pos=[],nor=[],col=[],uv=[],idx=[];
   for(const o of list){const g=o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld)),p=g.attributes.position,n=g.attributes.normal,base=pos.length/3,c=o.material.color,u=(mats.indexOf(o.material)+.5)/mats.length;
@@ -777,7 +778,7 @@ function mergeKart(root){root.updateMatrixWorld(true);const parts=[];root.traver
   for(const o of list)if(o!==owner)o.parent.remove(o);
   if(owner.isMesh){owner.geometry=g;owner.material=mat}else owner.add(new THREE.Mesh(g,mat))}}
 // ---------- 3D models: Blender cross kart; tyre stack and cone from Kenney Car Kit (CC0) ----------
-const MW={front:[],back:[]};let spin=0;
+const MW={front:[],back:[],head:null};let spin=0;
 function loadModels(){if(!THREE.GLTFLoader){msg('3D models need the GLTF loader; showing the simple kart.');return}
  const L=new THREE.GLTFLoader(),bake=(root,fn)=>{root.updateMatrixWorld(true);let g=null,m=null;root.traverse(o=>{if(o.isMesh&&!g){g=o.geometry.clone();g.applyMatrix4(o.matrixWorld);m=o.material}});fn(g,m)};
  L.load('models/crosskart.gltf.json',gl=>{const m=gl.scene;mergeKart(m);m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}

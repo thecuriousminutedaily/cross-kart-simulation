@@ -20,7 +20,7 @@ A browser cross kart racing simulator for training new race candidates, built wi
 | `index.html` | The whole game in one file |
 | `vendor/` | Three.js r128 and its GLTF loader, bundled so the game doesn't depend on a CDN |
 | `models/` | The Blender cross kart (`crosskart.gltf.json`), the earlier kart (`kart.glb`), cones and tyre stacks |
-| `tests/` | Scripted drift tests and their results |
+| `tests/` | Scripted drift tests and their results; `node tests/perf_test.js` measures draw calls, triangles and frame cost and checks the physics are unchanged |
 | `blender/` | Blender script that builds the cross kart, the exported `crosskart.glb` and a preview render |
 | `REPORT.md` | Project report: what was built, findings, test results and next steps |
 
