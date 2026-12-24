@@ -193,7 +193,7 @@ kbd{font:600 12px Barlow,sans-serif;border:1px solid var(--line);border-radius:3
       <button id="repBtn" class="pri">Session report</button>
     </div>
     <div id="msg"></div>
-    <p class="lbl" style="margin:0">Cross kart and driver modelled in Blender for this trainer. Tyre wall and cone models: Car Kit by Kenney (kenney.nl), CC0.</p>
+    <p class="lbl" style="margin:0">Cross kart and driver designed in 3D Builds for this trainer. Tyre wall and cone models: Car Kit by Kenney (kenney.nl), CC0.</p>
   </aside>
 </div>
 <div id="rep" role="dialog" aria-modal="true" aria-labelledby="repT"><div class="box" id="repBox"></div></div>
@@ -777,14 +777,14 @@ function mergeKart(root){root.updateMatrixWorld(true);const parts=[];root.traver
   const g=new THREE.BufferGeometry();for(const[k,a,s]of[['position',pos,3],['normal',nor,3],['color',col,3],['uv',uv,2]])g.setAttribute(k,new THREE.Float32BufferAttribute(a,s));g.setIndex(idx);
   for(const o of list)if(o!==owner)o.parent.remove(o);
   if(owner.isMesh){owner.geometry=g;owner.material=mat}else owner.add(new THREE.Mesh(g,mat))}}
-// ---------- 3D models: Blender cross kart; tyre stack and cone from Kenney Car Kit (CC0) ----------
+// ---------- 3D models: cross kart from 3D Builds; tyre stack and cone from Kenney Car Kit (CC0) ----------
 const MW={front:[],back:[],head:null};let spin=0;
 function loadModels(){if(!THREE.GLTFLoader){msg('3D models need the GLTF loader; showing the simple kart.');return}
  const L=new THREE.GLTFLoader(),bake=(root,fn)=>{root.updateMatrixWorld(true);let g=null,m=null;root.traverse(o=>{if(o.isMesh&&!g){g=o.geometry.clone();g.applyMatrix4(o.matrixWorld);m=o.material}});fn(g,m)};
  L.load('models/crosskart.gltf.json',gl=>{const m=gl.scene;mergeKart(m);m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}
    if(/^wheel-front/.test(o.name))MW.front.push(o);if(/^wheel-back/.test(o.name))MW.back.push(o)});
   const ch=m.getObjectByName('character');if(ch)ch.visible=false;
-  kart.add(m);prim.visible=false;if(!m.getObjectByName('driver'))kart.add(makeDriver());dash.position.set(0,.5,.62)},undefined,()=>msg('Could not load the 3D kart model; showing the simple kart.'));
+  kart.add(m);prim.visible=false;if(!m.getObjectByName('driver'))kart.add(makeDriver());dash.position.set(0,.847,.409);dash.rotation.set(.467,Math.PI,0);dash.scale.setScalar(.48)},undefined,()=>msg('Could not load the 3D kart model; showing the simple kart.'));
  L.load('models/debris-tire.gltf.json',gl=>bake(gl.scene,(g,mt)=>{if(!g)return;g.rotateZ(Math.PI/2);g.scale(1.6,1.6,1.6);const old=window.__bar,M=new THREE.Matrix4(),im=new THREE.InstancedMesh(g,mt,old.count*2);let n=0;
   for(let i=0;i<old.count;i++){old.getMatrixAt(i,M);const e=M.elements;for(const h of[.25,.73]){M.makeTranslation(e[12],e[13]-.18+h,e[14]);im.setMatrixAt(n++,M)}}
   im.count=n;im.castShadow=true;addCells(im,40,{geometry:new THREE.CylinderGeometry(.42,.42,.36,14),material:new THREE.MeshStandardMaterial({color:0x060607,roughness:1})},65);scene.remove(old)}));
