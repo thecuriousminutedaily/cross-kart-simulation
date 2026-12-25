@@ -13,7 +13,7 @@ Build a cross kart racing simulator that new race candidates can use to learn ca
 - **Single-file web game** (`index.html`) using Three.js r128 and WebXR. No install, runs in any modern browser.
 - **Cross kart model** made in Blender from a script (`blender/crosskart.py`): tube frame, roll cage, knobbly tyres and a driver.
 - **Vehicle physics** at 240 steps per second with a rear-wheel-drive tyre model: wheelspin, slip angles front and rear, handbrake rear lock, gears and RPM.
-- **Four surfaces** with different grip: tarmac, gravel, mud and grass. The HUD shows the current surface.
+- **Six surfaces** with different grip: tarmac, gravel, dirt, mud, sand and grass. Drive a track of one surface or the mixed default. The HUD shows the current surface.
 - **Training tools:** lap timer and lap list, delta to best, corner-by-corner instructor feedback, a ghost of your best lap, live telemetry (speed, gear, RPM, g-g plot, drift angle, wheelspin, lateral g), a post-run report and CSV export of telemetry.
 - **Controls:** keyboard, gamepad, on-screen touch pad, gyro tilt steering, and VR (cockpit view in a headset).
 - **Weather, camera views and engine, tyre and gravel sounds.**
@@ -24,6 +24,8 @@ Build a cross kart racing simulator that new race candidates can use to learn ca
 - **Analog steering slider.** The left/right touch buttons were replaced by a slide pad, so steering is proportional instead of all-or-nothing. This matters for a trainer: smooth inputs are the skill being taught.
 - **Gyro steering** uses the gravity vector in screen coordinates, so it works in portrait or landscape on Android and iOS, with Recenter and Invert options.
 
+- **Track choice, roadside fix and new driving model (25 Dec).** See section 5.2.
+
 ## 4. Key finding: gyro is blocked inside Claude's viewer
 
 When the game runs as a Claude artifact, the page sits in a sandboxed iframe that does not pass phone motion sensor events through. Gyro steering therefore never receives data there. The game now detects this after 2 seconds and tells the driver to use the steering slider instead.
@@ -32,7 +34,7 @@ When the game runs as a Claude artifact, the page sits in a sandboxed iframe tha
 
 ## 5. Drift test results
 
-`tests/drift_test.js` drives the kart with scripted inputs on an open surface (walls off) and records what the physics does. Results are in `tests/drift-test-results.json`. Figures below are after the 15 Dec loose-surface grip update (section 5.1).
+`tests/drift_test.js` drives the kart with scripted inputs on an open surface (walls off) and records what the physics does. Results are in `tests/drift-test-results.json`. Figures below are after the 15 Dec loose-surface grip update (section 5.1). **The driving model was replaced on 25 Dec (section 5.2), so these are history.**
 
 | Test | Tarmac | Gravel | Mud |
 |---|---|---|---|
@@ -61,10 +63,37 @@ The expected technique on dirt: the rear steps out under power, the driver steer
 
 ![Gravel drift trace](tests/drift-test-gravel.png)
 
+### 5.2 Driving model matched to real karts (25 Dec)
+
+What it was matched to:
+
+| Real reference | Value | Used for |
+|---|---|---|
+| [Onboard at Hyvinkää](https://www.youtube.com/watch?v=YFgjIBR0q08), owner's description | 312 kg, 150 hp, rear-wheel drive, 0–100 km/h in 3.5 s | Weight, power, launch |
+| [Kartcross first drive](https://www.youtube.com/watch?v=Sw1UTbQtG7I), driver's commentary | 600cc, 120 hp, revs to 14,500; too much throttle spins the wheels in place or swings the tail round | Rev range, wheelspin |
+| [Kouvola race onboard](https://www.youtube.com/watch?v=H1is5rn5oq8), data-logger gauges on a still | About 10,300 rpm in 3rd mid-corner, peak needle near 14,500 | Rev range, gears |
+| [FIA Cross Car Academy](https://www.autourheilu.fi/site/assets/files/45507/xc-academy-trophy_presentation-marketing_22.pdf) | 345 kg, six-speed sequential | Weight, gearbox |
+| [Rally car slip measurements, Cranfield University](https://core.ac.uk/download/138158.pdf) | Gravel 0.6–0.7 g, grip peaks near 12° of slip; tarmac about 1.4 g, peak at 8–10° | Tyre grip and shape |
+
+The videos were studied from stills, descriptions and a transcript, not full playback. Dirt, mud and sand grip, the weight distribution, yaw inertia and self-steer strength are estimates, the last two tuned so that slides can be caught.
+
+What changed: each axle has its own spinning wheels, so revs flare with wheelspin and wheels lock under braking; drive, braking and cornering share one grip budget; the solid rear axle resists turning; weight moves back, forward and sideways; the front wheels swing into a slide by themselves; and the body moves on its springs.
+
+Results from `node tests/physics_test.js`:
+
+| | Tarmac | Gravel | Dirt | Mud | Sand |
+|---|---|---|---|---|---|
+| 0–100 km/h | 4.2 s | 7.6 s | 6.0 s | 19.2 s | 15.1 s |
+| Cornering | 1.10 g | 0.69 g | 0.84 g | 0.44 g | 0.53 g |
+| Full-throttle slide, caught with counter-steer | 14° | 25° | 26° | 23° | 24° |
+| Autopilot lap | 52.8 s | 69.2 s | 63.2 s | 87.2 s | 80.8 s |
+
+**Roadside bug.** Three things stopped the kart on empty grass: the tyre stacks stood 4.5 m apart but blocked as one solid line, the grass banks were drawn too coarsely to see, and touching the line cut speed by 40% on every physics step, which held the kart there. Now the drawing and the collision use the same line, tyre walls are solid and stand on the outside of corners, a visible fence runs round the rest, and the kart slides along a barrier. In 600 test runs off the track, every stop was against a tyre wall or the fence.
+
 ## 6. Next steps
 
 1. Test gyro steering and Enter VR on real devices using the GitHub Pages link (Android Chrome, iPhone Safari, Meta Quest browser).
-2. Decide whether mud should be a little more forgiving at medium throttle.
+2. Have a real cross kart driver try each surface and adjust the estimated grip values.
 3. Add structured lessons (launch, braking point, gravel drift, handbrake hairpin) with pass marks from telemetry.
 4. Save driver progress between sessions and compare candidates.
 5. Run the full-lap bot test on the real track again after the grip update.
