@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cross Kart Trainer</title>
-<meta name="claude:search" content="A browser driving simulator for training cross kart (rallycross kart) drivers on a mixed tarmac, gravel and mud circuit. You drive with keyboard, gamepad or a VR headset while a live telemetry panel shows speed, throttle, brake, steering, g-forces, tyre slip, sector and lap times, with a coaching hint. Dark race-timing style panel beside a 3D track view, with weather presets that change grip.">
+<meta name="claude:search" content="A browser driving simulator for training cross kart (rallycross kart) drivers on tarmac, gravel, dirt, mud or sand, or a mixed circuit with all of them. You drive with keyboard, gamepad or a VR headset while a live telemetry panel shows speed, throttle, brake, steering, g-forces, tyre slip, sector and lap times, with a coaching hint. Dark race-timing style panel beside a 3D track view, with weather presets that change grip.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="preload" href="models/crosskart.gltf.json" as="fetch" crossorigin>
@@ -55,9 +55,19 @@ button:disabled{opacity:.45;cursor:not-allowed}
 kbd{font:600 12px Barlow,sans-serif;border:1px solid var(--line);border-radius:3px;padding:0 4px;color:var(--ink)}
 #hudTop{position:absolute;left:12px;top:12px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
 .chip{background:rgba(10,12,13,.78);border:1px solid var(--line);border-radius:6px;padding:4px 10px;font:700 18px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
-#start{position:absolute;inset:0;display:grid;place-items:center;background:rgba(8,9,10,.55)}
-#start div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px 24px;max-width:420px;margin:16px}
+#start{position:absolute;inset:0;display:grid;place-items:center;overflow:auto;z-index:4;background:rgba(8,9,10,.55)}
+#start>div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px 24px;max-width:440px;margin:16px}
 #start h2{font:700 32px/1.05 "Barlow Condensed",sans-serif;margin:0 0 8px}
+#trkPick{border:0;padding:0;margin:0 0 10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#trkPick legend{font-weight:600;padding:0;margin-bottom:6px}
+#trkPick label{display:flex;gap:10px;align-items:center;min-height:52px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:#1b1f22;cursor:pointer}
+#trkPick label:has(:checked){border-color:var(--y);background:#1f1c0b}
+#trkPick label:has(:focus-visible){outline:2px solid var(--y);outline-offset:2px}
+#trkPick input{position:absolute;opacity:0;pointer-events:none}
+#trkPick b,#trkPick small{display:block;line-height:1.25}#trkPick small{color:var(--dim);font-size:13px}
+.sw{width:28px;height:28px;border-radius:4px;flex:none}
+.sw-tarmac{background:#5b6168}.sw-gravel{background:#a88f6c}.sw-dirt{background:#8a5a3a}.sw-mud{background:#4a3220}.sw-sand{background:#d2b57f}
+.sw-mixed{background:linear-gradient(90deg,#5b6168 20%,#a88f6c 20% 40%,#8a5a3a 40% 60%,#4a3220 60% 80%,#d2b57f 80%)}
 #msg{font-size:13px;color:var(--dim)}
 #pad{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:12px;gap:10px;pointer-events:none}
 #pad .grp{display:flex;gap:10px;pointer-events:auto}
@@ -86,6 +96,8 @@ kbd{font:600 12px Barlow,sans-serif;border:1px solid var(--line);border-radius:3
  #panel.open{transform:none}
  #pad{padding:10px max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left))}
  #wheel{width:min(260px,34vw)}
+ #start>div{max-width:600px;margin:8px;padding:12px 16px}#start h2{font-size:24px;margin-bottom:4px}
+ #trkPick{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 #inst{position:absolute;inset:0;background:#0d0f10;display:none;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;padding:12px;z-index:5;overflow:auto}
 #inst.open{display:grid}#inst{grid-template-rows:minmax(0,1fr)}#inst .side{overflow:auto;padding-right:4px}
@@ -136,9 +148,10 @@ kbd{font:600 12px Barlow,sans-serif;border:1px solid var(--line);border-radius:3
       <div class="grp"><button id="pH" aria-label="Handbrake">HB</button><button id="pB" aria-label="Brake">Brake</button><button id="pT" aria-label="Throttle">Gas</button></div></div>
     <div id="start"><div>
       <h2>Cross kart trainer</h2>
-      <p>One mixed-surface circuit: tarmac start straight, a gravel loop and a mud hairpin section. Grip changes with surface and weather, and every input is logged.</p>
-      <p class="keys"><kbd>W</kbd>/<kbd>↑</kbd> throttle · <kbd>S</kbd>/<kbd>↓</kbd> brake (hold to reverse) · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer · <kbd>Space</kbd> handbrake · <kbd>Q</kbd>/<kbd>E</kbd> shift down/up (manual) · <kbd>C</kbd> camera · <kbd>R</kbd> reset to track. Gamepad: left stick, RT, LT, A. On a phone or tablet, slide the steering pad at bottom left and hold Gas, Brake or HB. Turn the phone sideways or tap Full screen for landscape.</p>
+      <fieldset id="trkPick"></fieldset>
       <button class="pri" id="go">Start driving</button>
+      <p>Grip changes with surface and weather, and every input is logged.</p>
+      <p class="keys"><kbd>W</kbd>/<kbd>↑</kbd> throttle · <kbd>S</kbd>/<kbd>↓</kbd> brake (hold to reverse) · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer · <kbd>Space</kbd> handbrake · <kbd>Q</kbd>/<kbd>E</kbd> shift down/up (manual) · <kbd>C</kbd> camera · <kbd>R</kbd> reset to track. Gamepad: left stick, RT, LT, A. On a phone or tablet, slide the steering pad at bottom left and hold Gas, Brake or HB. Turn the phone sideways or tap Full screen for landscape.</p>
     </div></div>
   </div>
   <aside id="panel">
@@ -168,6 +181,8 @@ kbd{font:600 12px Barlow,sans-serif;border:1px solid var(--line);border-radius:3
       <table><thead><tr><th>Lap</th><th>S1</th><th>S2</th><th>S3</th><th>Time</th></tr></thead><tbody id="laps"><tr><td colspan="5" class="lbl" style="text-align:left">No laps yet</td></tr></tbody></table>
     </div>
     <div class="row">
+      <label class="lbl" for="trk">Track</label>
+      <select id="trk"></select>
       <label class="lbl" for="wx">Weather</label>
       <select id="wx"><option value="dry">Dry</option><option value="damp">Damp</option><option value="wet">Wet</option><option value="storm">Heavy rain</option></select>
       <button id="cam">Camera: chase</button>
@@ -203,19 +218,28 @@ kbd{font:600 12px Barlow,sans-serif;border:1px solid var(--line);border-radius:3
 {
 const $=id=>document.getElementById(id);
 // ---------- Surfaces & weather ----------
-const SURF={tarmac:{n:'Tarmac',mu:1.05,roll:.015,col:[.22,.23,.25],dust:[.5,.5,.5]},
- gravel:{n:'Gravel',mu:.72,roll:.035,col:[.55,.47,.36],dust:[.72,.64,.5]},
- mud:{n:'Mud',mu:.48,roll:.075,col:[.33,.24,.15],dust:[.3,.21,.12]},
- grass:{n:'Grass (off track)',mu:.5,roll:.09,col:[.2,.4,.16],dust:[.25,.4,.18]}};
-const WX={dry:{tarmac:1,gravel:1,mud:1,grass:1,sky:0x9cc9e8},damp:{tarmac:.86,gravel:.92,mud:.88,grass:.85,sky:0x9aa8b2},
- wet:{tarmac:.7,gravel:.84,mud:.72,grass:.7,sky:0x7d8790},storm:{tarmac:.58,gravel:.76,mud:.6,grass:.6,sky:0x5c646b}};
+// mu: peak grip; kp / tp: longitudinal slip and tan(slip angle) where that peak sits; res: grip left once fully sliding.
+// Tarmac and gravel follow slip measured on a rally car (gravel 0.6-0.7 g, peak near 12 deg; see REPORT.md). The rest are estimates between them.
+const SURF={tarmac:{n:'Tarmac',mu:1.25,kp:.12,tp:.16,res:.6,roll:.015,rough:.002,dust:[.5,.5,.5],tip:'Tarmac: highest grip. Use the full track width and brake hard in a straight line.'},
+ gravel:{n:'Gravel',mu:.68,kp:.4,tp:.21,res:.76,roll:.035,rough:.012,dust:[.72,.64,.5],tip:'Gravel: a little slide helps rotation. Use throttle to steer the rear.'},
+ dirt:{n:'Dirt',mu:.82,kp:.32,tp:.2,res:.74,roll:.03,rough:.01,dust:[.6,.4,.27],tip:'Dirt: packed clay grips well until you break it loose. Turn in early and balance the slide on the throttle.'},
+ mud:{n:'Mud',mu:.46,kp:.6,tp:.3,res:.85,roll:.075,rough:.02,dust:[.3,.21,.12],tip:'Mud: grip is about a third of tarmac. Smooth inputs and early braking.'},
+ sand:{n:'Sand',mu:.55,kp:.6,tp:.32,res:.9,roll:.1,rough:.018,dust:[.86,.74,.52],tip:'Sand: it drags the kart down. Keep the momentum and the revs up, and turn gently.'},
+ grass:{n:'Grass (off track)',mu:.48,kp:.25,tp:.22,res:.75,roll:.06,rough:.02,dust:[.25,.4,.18]}};
+const RIDE=['tarmac','gravel','dirt','mud','sand'];
+const WX={dry:{tarmac:1,gravel:1,dirt:1,mud:1,sand:1,grass:1},damp:{tarmac:.86,gravel:.95,dirt:.92,mud:.88,sand:1.05,grass:.85},
+ wet:{tarmac:.7,gravel:.86,dirt:.68,mud:.74,sand:1,grass:.7},storm:{tarmac:.58,gravel:.78,dirt:.55,mud:.62,sand:.92,grass:.6}};
 let wx='dry';
 // ---------- Track ----------
 const CP=[[0,0],[0,120],[20,170],[70,185],[115,160],[120,110],[90,80],[95,40],[140,20],[170,-20],[150,-70],[100,-80],[60,-60],[30,-90],[-10,-80],[-5,-40]].map(p=>new THREE.Vector3(p[0],0,p[1]));
 const curve=new THREE.CatmullRomCurve3(CP,true,'centripetal');
 const N=900,W=11,pts=curve.getSpacedPoints(N).slice(0,N);
-const SEG=[[0,.16,'tarmac'],[.16,.42,'gravel'],[.42,.52,'tarmac'],[.52,.74,'mud'],[.74,.9,'gravel'],[.9,1,'tarmac']];
-const surfAt=t=>{for(const s of SEG)if(t>=s[0]&&t<s[1])return s[2];return 'tarmac'};
+// ---------- Track choice: the same circuit laid with one surface, or the default with every surface ----------
+const TRACKS={mixed:{n:'Mixed',d:'Every surface in one lap',seg:[[0,.16,'tarmac'],[.16,.32,'gravel'],[.32,.42,'dirt'],[.42,.52,'tarmac'],[.52,.66,'mud'],[.66,.76,'sand'],[.76,.9,'gravel'],[.9,1,'tarmac']]},
+ tarmac:{n:'Tarmac',d:'Fast, most grip'},gravel:{n:'Gravel',d:'Loose, long slides'},dirt:{n:'Dirt',d:'Packed clay'},mud:{n:'Mud',d:'Slippery and slow'},sand:{n:'Sand',d:'Soft, heavy going'}};
+for(const k of RIDE)TRACKS[k].seg=[[0,1,k]];
+let track='mixed';{let q=null;try{q=new URLSearchParams(location.search).get('track')||localStorage.getItem('ckt-track')}catch(e){}if(q&&Object.hasOwn(TRACKS,q))track=q}
+const surfAt=t=>{for(const s of TRACKS[track].seg)if(t>=s[0]&&t<s[1])return s[2];return TRACKS[track].seg[0][2]};
 const tang=pts.map((p,i)=>pts[(i+1)%N].clone().sub(pts[(i-1+N)%N]).normalize());
 let trackLen=0;for(let i=0;i<N;i++)trackLen+=pts[i].distanceTo(pts[(i+1)%N]);
 // ---------- Renderer / scene ----------
@@ -253,15 +277,19 @@ function speckle(x,s,base,n,cols,rmin,rmax){x.fillStyle=base;x.fillRect(0,0,s,s)
 TEX.tarmac=canvasTex(512,(x,s)=>{speckle(x,s,'#3b3c3e',9000,['#323335','#434446','#48494b','#36373a','#4e4f52'],.5,1.5);x.globalAlpha=.08;for(let i=0;i<14;i++){x.fillStyle=Math.random()<.5?'#000':'#777';x.beginPath();x.ellipse(rnd(0,s),rnd(0,s),rnd(30,90),rnd(20,60),rnd(0,3),0,7);x.fill()}x.globalAlpha=1},[1,1]);
 TEX.gravel=canvasTex(512,(x,s)=>{speckle(x,s,'#8a7558',2600,['#a08a6a','#6f5d45','#b9a585','#7d6a52','#5d4e3b','#c8b697'],1.2,4.2)},[1,1]);
 TEX.mud=canvasTex(512,(x,s)=>{speckle(x,s,'#4a3423',500,['#3b2919','#5b4129','#2e2015','#634a31'],6,26);x.globalAlpha=.35;for(let i=0;i<40;i++){x.strokeStyle='#22170e';x.lineWidth=rnd(2,6);x.beginPath();const y=rnd(0,s);x.moveTo(0,y);x.bezierCurveTo(s*.3,y+rnd(-30,30),s*.6,y+rnd(-30,30),s,y);x.stroke()}x.globalAlpha=1},[1,1]);
+TEX.dirt=canvasTex(512,(x,s)=>{speckle(x,s,'#7a5033',3200,['#875b3b','#6b452b','#8f6442','#744a2e','#5f3c25'],.8,3);x.globalAlpha=.16;for(let i=0;i<26;i++){x.fillStyle=Math.random()<.5?'#4a2d1a':'#a47a54';x.beginPath();x.ellipse(rnd(0,s),rnd(0,s),rnd(30,110),rnd(6,20),0,0,7);x.fill()}x.globalAlpha=1},[1,1]);
+TEX.sand=canvasTex(512,(x,s)=>{speckle(x,s,'#a8895a',7000,['#b5966a','#97794d','#bfa275','#a08153'],.5,1.6);x.globalAlpha=.22;for(let i=0;i<46;i++){x.strokeStyle=i%2?'#7f6540':'#c9ad7e';x.lineWidth=rnd(2,5);const y=i/46*s;x.beginPath();x.moveTo(0,y);x.bezierCurveTo(s*.3,y+10,s*.7,y-10,s,y);x.stroke()}x.globalAlpha=1},[1,1]);
 TEX.grass=canvasTex(512,(x,s)=>{x.fillStyle='#4d6b2f';x.fillRect(0,0,s,s);for(let i=0;i<16000;i++){x.strokeStyle=['#5f7d38','#3f5a25','#6b8a40','#557336','#7a8f45'][(Math.random()*5)|0];x.lineWidth=1;const px=Math.random()*s,py=Math.random()*s;x.beginPath();x.moveTo(px,py);x.lineTo(px+rnd(-2,2),py-rnd(3,8));x.stroke()}
  x.globalAlpha=.12;for(let i=0;i<30;i++){x.fillStyle=Math.random()<.5?'#2d3f18':'#8a8f50';x.beginPath();x.ellipse(rnd(0,s),rnd(0,s),rnd(20,70),rnd(20,70),0,0,7);x.fill()}x.globalAlpha=1},[1,1]);
-const NRM={tarmac:normalFrom(TEX.tarmac,2.2),gravel:normalFrom(TEX.gravel,5),mud:normalFrom(TEX.mud,3),grass:normalFrom(TEX.grass,2.5)};
+const NRM={tarmac:normalFrom(TEX.tarmac,2.2),gravel:normalFrom(TEX.gravel,5),mud:normalFrom(TEX.mud,3),dirt:normalFrom(TEX.dirt,3.5),sand:normalFrom(TEX.sand,2.5),grass:normalFrom(TEX.grass,2.5)};
 const MAT={tarmac:new THREE.MeshStandardMaterial({map:TEX.tarmac,normalMap:NRM.tarmac,roughness:.9,metalness:0}),
  gravel:new THREE.MeshStandardMaterial({map:TEX.gravel,normalMap:NRM.gravel,roughness:1,metalness:0}),
  mud:new THREE.MeshStandardMaterial({map:TEX.mud,normalMap:NRM.mud,roughness:.55,metalness:0}),
+ dirt:new THREE.MeshStandardMaterial({map:TEX.dirt,normalMap:NRM.dirt,roughness:.95,metalness:0}),
+ sand:new THREE.MeshStandardMaterial({map:TEX.sand,normalMap:NRM.sand,roughness:1,metalness:0}),
  grass:new THREE.MeshStandardMaterial({map:TEX.grass,normalMap:NRM.grass,roughness:.95,metalness:0})};
-for(const k of['tarmac','gravel','mud'])Object.assign(MAT[k],{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-// --- elevation: gentle crests and dips along the lap, rolling hills away from it, dirt berms on loose corners
+for(const k of RIDE)Object.assign(MAT[k],{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+// --- elevation: gentle crests and dips along the lap, rolling hills away from it, low grass banks on corners
 const ELE=new Float32Array(N);for(let i=0;i<N;i++){const t=i/N*Math.PI*2;ELE[i]=2.6*Math.sin(t*2+.4)+1.4*Math.sin(t*3+1.9)+.8*Math.sin(t*5)}
 {const e0=ELE[0];for(let i=0;i<N;i++)ELE[i]-=e0} // start line at 0
 const CURV=new Float32Array(N);for(let i=0;i<N;i++){const a=tang[(i-8+N)%N],b=tang[(i+8)%N];CURV[i]=Math.atan2(a.x*b.z-a.z*b.x,a.x*b.x+a.z*b.z)}
@@ -270,25 +298,42 @@ const sstep=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-
 const SEGL=trackLen/N;
 function eleAt(i,al){const f=al/SEGL;return f>=0?ELE[i]+(ELE[(i+1)%N]-ELE[i])*Math.min(f,1):ELE[i]+(ELE[i]-ELE[(i-1+N)%N])*Math.max(f,-1)}
 function heightAt(i,lat,x,z,along=0){const e=eleAt(i,along),al=Math.abs(lat),k=sstep(W/2+4,W/2+45,al);let h=e*(1-k)+(e*.35+hills(x,z))*k;
- const sf=surfAt(i/N);if(sf!=='tarmac'){const c=CURV[i],outer=Math.sign(lat)===(c>0?1:-1);const amp=Math.min(Math.abs(c)*1.5,.45)*(outer?1:.3);h+=amp*Math.exp(-(((al-(W/2+2.6))/2.0)**2))}
+ const c=CURV[i],outer=Math.sign(lat)!==Math.sign(c),amp=Math.min(Math.abs(c)*1.5,.45)*(outer?1:.3);h+=amp*Math.exp(-(((al-(W/2+2.6))/2.0)**2));
  return h}
 function nearestIdx(x,z,hint){let best=1e18,bi=0;if(hint==null){for(let i=0;i<N;i+=6){const d=(pts[i].x-x)**2+(pts[i].z-z)**2;if(d<best){best=d;bi=i}}hint=bi}
  best=1e18;for(let k=-8;k<=8;k++){const i=(hint+k+N)%N,d=(pts[i].x-x)**2+(pts[i].z-z)**2;if(d<best){best=d;bi=i}}const t=tang[bi],dx=x-pts[bi].x,dz=z-pts[bi].z;return[bi,dx*-t.z+dz*t.x,dx*t.x+dz*t.z]}
 function groundAt(x,z){const[i,l,a]=nearestIdx(x,z);return heightAt(i,l,x,z,a)}
+// --- barrier line: how far from the centre line the thing that stops you stands, per side (0 = right, 1 = left).
+// A catch fence runs all the way round; on the outside of corners it is fronted by a solid tyre wall. Drawing and collision both read BAR,
+// so whatever stops the kart is always something you can see.
+const FENCE=W/2+9.5,TYRES=W/2+7,BAR=[new Float32Array(N).fill(FENCE),new Float32Array(N).fill(FENCE)];
+for(let i=0;i<N;i++){if(Math.abs(CURV[i])<.22)continue;const b=BAR[CURV[i]>0?1:0]; // outside of this corner
+ for(let k=-24;k<=24;k++){const j=(i+k+N)%N,ramp=Math.max(0,Math.abs(k)-12)/12;b[j]=Math.min(b[j],TYRES+(FENCE-TYRES)*ramp)}}
+const barAt=(i,lat)=>BAR[lat<0?1:0][i];
+const offPt=(i,lat)=>[pts[i].x-tang[i].z*lat,pts[i].z+tang[i].x*lat];
+const trueLat=(x,z)=>{let b=1e18;for(let i=0;i<N;i++){const d=(pts[i].x-x)**2+(pts[i].z-z)**2;if(d<b)b=d}return Math.sqrt(b)};
 // --- terrain
 {const g=new THREE.PlaneGeometry(1000,1000,140,140);g.rotateX(-Math.PI/2);const p=g.attributes.position,uv=g.attributes.uv;
- for(let v=0;v<p.count;v++){const x=p.getX(v)+40,z=p.getZ(v)+40;p.setX(v,x);p.setZ(v,z);const[i,l,al]=nearestIdx(x,z);p.setY(v,heightAt(i,l,x,z,al)-(Math.abs(l)<W/2+.5?.06:0));uv.setXY(v,x/7,z/7)}
+ for(let v=0;v<p.count;v++){const x=p.getX(v)+40,z=p.getZ(v)+40;p.setX(v,x);p.setZ(v,z);const[i,l,al]=nearestIdx(x,z);p.setY(v,heightAt(i,l,x,z,al)-(Math.abs(l)<W/2+11?.7:0));uv.setXY(v,x/7,z/7)}
  g.computeVertexNormals();const m=new THREE.Mesh(g,MAT.grass);m.receiveShadow=true;scene.add(m)}
+// --- verge: the grass beside the track on a fine grid. The terrain's 7 m cells are too coarse to show the banks the kart drives over.
+for(const s of[-1,1]){const L=[-.3,.9,1.8,2.7,3.6,4.6,6,8,10.5,13.5,17,17.2],pos=[],uv=[],ix=[],M=L.length,st=2;
+ for(let i=0;i<=N;i+=st){const k=i%N;L.forEach((l,j)=>{const[x,z]=offPt(k,s*(W/2+l)),[ii,ll,al]=nearestIdx(x,z,k);pos.push(x,heightAt(ii,ll,x,z,al)-(j===M-1?1.5:j?0:.08),z);uv.push(x/7,z/7)})}
+ for(let i=0;i<N/st;i++)for(let j=0;j<M-1;j++){const a=i*M+j,b=a+M;s>0?ix.push(a,b,a+1,b,b+1,a+1):ix.push(a,a+1,b,b,a+1,b+1)}
+ // wind every triangle to face up, also where the inside of a tight corner folds over itself
+ for(let t=0;t<ix.length;t+=3){const[a,b,c]=[ix[t]*3,ix[t+1]*3,ix[t+2]*3];if((pos[b+2]-pos[a+2])*(pos[c]-pos[a])-(pos[b]-pos[a])*(pos[c+2]-pos[a+2])<0){const q=ix[t+1];ix[t+1]=ix[t+2];ix[t+2]=q}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();
+ const m=new THREE.Mesh(g,MAT.grass);m.receiveShadow=true;scene.add(m)}
 // --- track surface: one mesh, a material group per surface; u runs along the lap, v across
-{const pos=[],uvs=[],idx=[],groups=[];let dist=0,lanes=8;
+let layTrackSurface;
+{const pos=[],uvs=[],idx=[];let dist=0,lanes=8;
  for(let i=0;i<=N;i++){const k=i%N,p=pts[k],t=tang[k],nx=-t.z,nz=t.x;if(i)dist+=pts[k].distanceTo(pts[(k-1+N)%N]);
   for(let j=0;j<=lanes;j++){const s=j/lanes*2-1,lat=s*W/2,x=p.x+nx*lat,z=p.z+nz*lat;pos.push(x,heightAt(k,lat,x,z)+.02-Math.abs(s)**4*.05+(1-s*s)*.04,z);uvs.push(dist/W,j/lanes)}}
- let cur=null,start=0;const flush=(end)=>{if(cur!==null)groups.push([start,end,cur])};
- for(let i=0;i<N;i++){const sf=surfAt(i/N);if(sf!==cur){flush(idx.length);cur=sf;start=idx.length}for(let j=0;j<lanes;j++){const a=i*(lanes+1)+j,b=a+lanes+1;idx.push(a,a+1,b,b,a+1,b+1)}}flush(idx.length);
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(idx);
- const order=['tarmac','gravel','mud'];for(const[s0,e0,sf]of groups)g.addGroup(s0,e0-s0,order.indexOf(sf));g.computeVertexNormals();
- const m=new THREE.Mesh(g,order.map(k=>MAT[k]));m.receiveShadow=true;scene.add(m)}
-for(const k of['tarmac','gravel','mud'])TEX[k].repeat.set(1.2,1),NRM[k].repeat.set(1.2,1);
+ for(let i=0;i<N;i++)for(let j=0;j<lanes;j++){const a=i*(lanes+1)+j,b=a+lanes+1;idx.push(a,a+1,b,b,a+1,b+1)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(idx);g.computeVertexNormals();
+ layTrackSurface=()=>{g.clearGroups();let a=0;for(let i=1;i<=N;i++)if(i===N||surfAt(i/N)!==surfAt(a/N)){g.addGroup(a*lanes*6,(i-a)*lanes*6,RIDE.indexOf(surfAt(a/N)));a=i}};layTrackSurface();
+ const m=new THREE.Mesh(g,RIDE.map(k=>MAT[k]));m.receiveShadow=true;scene.add(m)}
+for(const k of RIDE)TEX[k].repeat.set(1.2,1),NRM[k].repeat.set(1.2,1);
 // Three.js never culls an InstancedMesh, so one mesh for the whole lap is drawn in full, twice (view and shadow map).
 // Split it into square cells that share the geometry but have their own bounds, so only cells in view are drawn.
 // With `far`, cells further than `dist` from the camera use that cheaper mesh instead.
@@ -305,22 +350,24 @@ const eye=new THREE.Vector3();
 function updateLOD(){eye.copy(cam.position).applyEuler(rig.rotation).add(rig.position);for(const l of LOD){const near=eye.distanceTo(l.s.center)-l.s.radius<l.dist;l.near.visible=near;l.far.visible=!near}}
 // --- trackside: tyre wall, kerbs, catch fence, start gantry with lights, trees, rocks
 const M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),V3=new THREE.Vector3(),SC3=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
-{const tg=new THREE.CylinderGeometry(.42,.42,.36,14),tm=new THREE.MeshStandardMaterial({color:0x141414,roughness:.85}),step=5,im=new THREE.InstancedMesh(tg,tm,Math.ceil(N/step)*2*2);let n=0;
- for(let i=0;i<N;i+=step){const p=pts[i],t=tang[i];for(const s of[-1,1]){const lat=s*(W/2+7),x=p.x-t.z*lat,z=p.z+t.x*lat,y=heightAt(i,lat,x,z);for(const hh of[.18,.54]){M4.makeTranslation(x,y+hh,z);im.setMatrixAt(n++,M4)}}}
- im.count=n;im.castShadow=true;im.receiveShadow=true;scene.add(im);window.__bar=im;}
-{const kg=new THREE.BoxGeometry(1,.09,1),km=new THREE.MeshStandardMaterial({roughness:.6}),list=[];
- for(let i=0;i<N;i+=2){const sf=surfAt(i/N);if(sf!=='tarmac'||Math.abs(CURV[i])<.22)continue;const inner=CURV[i]>0?1:-1;list.push([i,inner])}
- const im=new THREE.InstancedMesh(kg,km,list.length*2);let n=0;const red=new THREE.Color(0xd42020),wht=new THREE.Color(0xf2f2f2);
- for(const[i,s]of list){const t=tang[i],lat=s*(W/2+.45),x=pts[i].x-t.z*lat,z=pts[i].z+t.x*lat;
-  Q.setFromAxisAngle(UP,Math.atan2(t.x,t.z));M4.compose(V3.set(x,heightAt(i,lat,x,z)+.06,z),Q,SC3.set(.9,1,1.9));im.setMatrixAt(n,M4);im.setColorAt(n++,(i>>1)%2?red:wht)}
- im.count=n;im.receiveShadow=true;scene.add(im)}
+{const tg=new THREE.CylinderGeometry(.42,.42,.36,14),tm=new THREE.MeshStandardMaterial({color:0x141414,roughness:.85}),spots=[];
+ for(const s of[-1,1]){let last=null;for(let i=0;i<N;i++){const l0=barAt(i,s),l1=barAt((i+1)%N,s);if(l0>FENCE-.35){last=null;continue}
+   const a=offPt(i,s*l0),b=offPt((i+1)%N,s*l1),n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.1);
+   for(let k=0;k<n;k++){const x=a[0]+(b[0]-a[0])*k/n,z=a[1]+(b[1]-a[1])*k/n;if(last&&Math.hypot(x-last[0],z-last[1])<.84)continue;if(trueLat(x,z)<l0-.4)continue;last=[x,z];spots.push([x,z,heightAt(i,s*l0,x,z)])}}}
+ const im=new THREE.InstancedMesh(tg,tm,spots.length*2);let n=0;for(const[x,z,y]of spots)for(const hh of[.18,.54]){M4.makeTranslation(x,y+hh,z);im.setMatrixAt(n++,M4)}
+ im.castShadow=true;im.receiveShadow=true;scene.add(im);window.__bar=im}
+let layKerbs;{const kg=new THREE.BoxGeometry(1,.09,1),km=new THREE.MeshStandardMaterial({roughness:.6}),im=new THREE.InstancedMesh(kg,km,N),red=new THREE.Color(0xd42020),wht=new THREE.Color(0xf2f2f2);
+ im.receiveShadow=true;scene.add(im);
+ layKerbs=()=>{let n=0;for(let i=0;i<N;i+=2){if(surfAt(i/N)!=='tarmac'||Math.abs(CURV[i])<.22)continue;const t=tang[i],lat=(CURV[i]>0?1:-1)*(W/2+.45),[x,z]=offPt(i,lat);
+   Q.setFromAxisAngle(UP,Math.atan2(t.x,t.z));M4.compose(V3.set(x,heightAt(i,lat,x,z)+.06,z),Q,SC3.set(.9,1,1.9));im.setMatrixAt(n,M4);im.setColorAt(n++,(i>>1)%2?red:wht)}
+  im.count=n;im.visible=n>0;im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true};layKerbs()}
 {const postG=new THREE.CylinderGeometry(.05,.05,2.4,6),postM=new THREE.MeshStandardMaterial({color:0x8d8f92,metalness:.6,roughness:.4}),step=8,posts=new THREE.InstancedMesh(postG,postM,Math.ceil(N/step)*2);let n=0;
  const net=canvasTex(128,(x,s)=>{x.clearRect(0,0,s,s);x.strokeStyle='rgba(230,235,240,.9)';x.lineWidth=2;for(let i=0;i<=s;i+=16){x.beginPath();x.moveTo(i,0);x.lineTo(i+s/2,s);x.stroke();x.beginPath();x.moveTo(i,0);x.lineTo(i-s/2,s);x.stroke()}});
  net.repeat.set(1,1);const nm=new THREE.MeshStandardMaterial({map:net,transparent:true,alphaTest:.3,side:THREE.DoubleSide,roughness:.6});
- for(const s of[-1,1]){const pos=[],uv=[],ix=[];let d=0;for(let i=0;i<=N;i+=2){const k=i%N,p=pts[k],t=tang[k],lat=s*(W/2+9.5),x=p.x-t.z*lat,z=p.z+t.x*lat,y=heightAt(k,lat,x,z);if(i)d+=4.0*.47;pos.push(x,y,z,x,y+2.3,z);uv.push(d/4,0,d/4,1)}
-  for(let i=0;i<pos.length/6-1;i++){const a=i*2;ix.push(a,a+2,a+1,a+2,a+3,a+1)}
+ for(const s of[-1,1]){const pos=[],uv=[],ix=[];let d=0;for(let i=0;i<=N;i+=2){const k=i%N,p=pts[k],t=tang[k],lat=s*FENCE,x=p.x-t.z*lat,z=p.z+t.x*lat,y=heightAt(k,lat,x,z);if(i)d+=4.0*.47;pos.push(x,y,z,x,y+2.3,z);uv.push(d/4,0,d/4,1)}
+  const ok=i=>trueLat(pos[i*6],pos[i*6+2])>FENCE-.3;for(let i=0;i<pos.length/6-1;i++){if(!ok(i)&&!ok(i+1))continue;const a=i*2;ix.push(a,a+2,a+1,a+2,a+3,a+1)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();scene.add(new THREE.Mesh(g,nm))}
- for(let i=0;i<N;i+=step){const p=pts[i],t=tang[i];for(const s of[-1,1]){const lat=s*(W/2+9.5),x=p.x-t.z*lat,z=p.z+t.x*lat;M4.makeTranslation(x,heightAt(i,lat,x,z)+1.2,z);posts.setMatrixAt(n++,M4)}}posts.count=n;scene.add(posts)}
+ for(let i=0;i<N;i+=step){const p=pts[i],t=tang[i];for(const s of[-1,1]){const lat=s*FENCE,x=p.x-t.z*lat,z=p.z+t.x*lat;if(trueLat(x,z)<FENCE-.3)continue;M4.makeTranslation(x,heightAt(i,lat,x,z)+1.2,z);posts.setMatrixAt(n++,M4)}}posts.count=n;scene.add(posts)}
 const lights=[];{const g=new THREE.Group(),y0=ELE[0],tm=new THREE.MeshStandardMaterial({color:0x2a2d31,metalness:.7,roughness:.35}),a0=Math.atan2(tang[0].x,tang[0].z);
  const beam=new THREE.Mesh(new THREE.BoxGeometry(W+5,.5,.5),tm);beam.position.y=5.2;g.add(beam);
  for(const s of[-1,1]){const post=new THREE.Mesh(new THREE.BoxGeometry(.35,5.4,.35),tm);post.position.set(s*(W/2+2.5),2.7,0);post.castShadow=true;g.add(post)}
@@ -337,11 +384,11 @@ const lights=[];{const g=new THREE.Group(),y0=ELE[0],tm=new THREE.MeshStandardMa
   Q.setFromAxisAngle(UP,rnd(0,6.3));M4.compose(V3.set(x,y,z),Q,SC3.set(sc,sc*rnd(.9,1.25),sc));tr.setMatrixAt(k,M4);cr.setMatrixAt(k,M4);cr.setColorAt(k,col.setHSL(rnd(.24,.33),rnd(.35,.55),rnd(.14,.24)));k++}
  tr.count=cr.count=k;cr.castShadow=tr.castShadow=true;addCells(tr,250);addCells(cr,250);
  const rg=new THREE.DodecahedronGeometry(.5,0),rk=new THREE.InstancedMesh(rg,new THREE.MeshStandardMaterial({color:0x8a8174,roughness:.95}),160);let r=0;
- for(let a=0;a<2000&&r<160;a++){const i=(Math.random()*N)|0;if(surfAt(i/N)==='tarmac')continue;const s=Math.random()<.5?-1:1,lat=s*rnd(W/2+4.5,W/2+6.5),t=tang[i],x=pts[i].x-t.z*lat,z=pts[i].z+t.x*lat,sc=rnd(.3,1.1);
+ for(let a=0;a<2000&&r<160;a++){const i=(Math.random()*N)|0;const s=Math.random()<.5?-1:1,lat=s*rnd(FENCE+1,FENCE+6),[x,z]=offPt(i,lat),sc=rnd(.3,1.1);if(trueLat(x,z)<FENCE+.8)continue;
   Q.setFromEuler(new THREE.Euler(rnd(0,3),rnd(0,3),0));M4.compose(V3.set(x,heightAt(i,lat,x,z)+.1,z),Q,SC3.set(sc,sc*.6,sc));rk.setMatrixAt(r++,M4)}rk.count=r;rk.castShadow=true;scene.add(rk)}
 // --- weather look: wet = darker, glossier surfaces, hazier sky
 function applyWeather(){const wet={dry:0,damp:.35,wet:.7,storm:1}[wx];
- MAT.tarmac.roughness=.9-.55*wet;MAT.tarmac.color.setScalar(1-.35*wet);MAT.gravel.roughness=1-.35*wet;MAT.gravel.color.setScalar(1-.3*wet);MAT.mud.roughness=.55-.35*wet;MAT.mud.color.setScalar(1-.25*wet);MAT.grass.color.setScalar(1-.2*wet);
+ MAT.tarmac.roughness=.9-.55*wet;MAT.tarmac.color.setScalar(1-.35*wet);MAT.gravel.roughness=1-.35*wet;MAT.gravel.color.setScalar(1-.3*wet);MAT.mud.roughness=.55-.35*wet;MAT.dirt.roughness=.95-.45*wet;MAT.dirt.color.setScalar(1-.35*wet);MAT.sand.color.setScalar(1-.3*wet);MAT.mud.color.setScalar(1-.25*wet);MAT.grass.color.setScalar(1-.2*wet);
  skyU.top.value.setHex([0x3f78c4,0x6f8aa6,0x76818c,0x5d666e][wet<.2?0:wet<.5?1:wet<.9?2:3]);skyU.hor.value.setHex(wet<.2?0xd6e3ee:wet<.9?0xb9c3cb:0x9aa3aa);skyU.haze.value=wet;
  scene.fog.color.copy(skyU.hor.value);scene.fog.density=.0042+wet*.006;sun.intensity=2.4-1.5*wet;hemi.intensity=.55+.25*wet;bakeEnv();if(window.__rain)__rain.visible=wet>.6}
 // ---------- Kart model ----------
@@ -379,12 +426,18 @@ function layTrack(w,x,y,z,hx,hz,c,width){const L=skLast[w];if(L&&(x-L[0])**2+(z-
   skP.set([L[0]+L[3],L[1],L[2]+L[4],L[0]-L[3],L[1],L[2]-L[4],x+nx,y,z+nz,x-nx,y,z-nz],b);for(let k=0;k<4;k++)skC.set(c,b+k*3);skN++;for(const a of[skG.attributes.position,skG.attributes.color]){const u=a.updateRange,lo=u.count<0?b:Math.min(u.offset,b),hi=u.count<0?b+12:Math.max(u.offset+u.count,b+12);u.offset=lo;u.count=hi-lo;a.needsUpdate=true} // send only the new quads to the GPU
   skLast[w]=[x,y,z,nx,nz];return}skLast[w]=[x,y,z,-hz*width/2,hx*width/2]}
 // ---------- Physics ----------
-const P={m:330,L:1.77,a:.98,b:.79,Iz:230,Cf:12000,Cr:18500,Fe:3200,Fb:5300,CdA:.78,maxSt:.55,
- // 600cc four-cylinder with a 6-speed sequential box (overall ratios incl. chain drive), 0.30 m rear tyres
- idle:1900,red:12500,Tpk:58,gears:[31.4,21.7,16.6,13.9,12.2,11.0],rw:.30,eff:.9};
-const torque=rpm=>{const x=rpm/11000;return P.Tpk*Math.max(.35,.6+.8*x-.4*x*x)};
-const S={rpm:1900,gear:1,shiftT:0,auto:true,y:0,gx:0,gz:0,ws:0,beta:0,lockF:false,lockR:false,x:0,z:0,psi:0,vx:0,vy:0,r:0,st:0,thr:0,brk:0,hb:0,idx:0,af:0,ar:0,ax:0,ay:0,surf:'tarmac',mu:1,dist:0};
-function reset(i){i=i??S.idx;const p=pts[i],t=tang[i];Object.assign(S,{x:p.x,z:p.z,psi:Math.atan2(t.x,t.z),vx:0,vy:0,r:0,st:0,idx:i,gear:1,rpm:P.idle,ws:0})}
+const P={m:390,L:1.77,a:1.06,b:.71,h:.4,tr:1.44,Iz:330,maxSt:.6,caster:1,CdA:.75,Fb:4300,Hb:2600,
+ // about 315 kg of kart plus a 75 kg driver, 40/60 front/rear. 600cc four-cylinder, ~135 hp, 6-speed sequential box
+ // (overall ratios incl. chain drive), rear wheels locked together on a solid axle. Rear tyres are wider, so they grip a little more.
+ idle:1900,red:14500,Tpk:74,gears:[25,18.5,14.8,12.6,11.1,10.2],rw:.30,rf:.28,eff:.9,Je:.008,Jw:1.1,rearGrip:1.08};
+const torque=rpm=>{const x=rpm/11500;return P.Tpk*Math.max(.35,.3+1.4*x-.7*x*x)};
+const S={rpm:1900,gear:1,shiftT:0,auto:true,y:0,gx:0,gz:0,ws:0,wr:0,wf:0,beta:0,lockF:false,lockR:false,x:0,z:0,psi:0,vx:0,vy:0,r:0,st:0,thr:0,brk:0,hb:0,idx:0,lat:0,delta:0,hit:0,hitT:9,af:0,ar:0,ax:0,ay:0,axF:0,ayF:0,surf:'tarmac',mu:1,dist:0};
+// Tyre force for one contact patch from its sliding velocity. Drive, braking and cornering share one grip budget, and the force always
+// opposes the way the rubber is sliding: a spinning rear tyre loses its side grip, a locked one just drags.
+const TF=[0,0];
+function tyre(sf,cap,vx,vy,wR){const V=Math.max(Math.abs(wR),1.5),sx=(vx-wR)/V/sf.kp,sy=vy/V/sf.tp,s=Math.sqrt(sx*sx+sy*sy)+1e-6;
+ let k=2*s/(1+s*s);if(s>1)k=sf.res+(1-sf.res)*k;k*=-cap/s;TF[0]=k*sx;TF[1]=k*sy;return TF}
+function reset(i){i=i??S.idx;const p=pts[i],t=tang[i];Object.assign(S,{x:p.x,z:p.z,psi:Math.atan2(t.x,t.z),vx:0,vy:0,r:0,st:0,idx:i,lat:0,gear:1,rpm:P.idle,ws:0,wr:0,wf:0,ax:0,ay:0,axF:0,ayF:0,hit:0,hitT:9})}
 function shift(d){const g=clamp(S.gear+d,1,6);if(g!==S.gear){S.gear=g;S.shiftT=d>0?.08:.05;if(window.onShift)onShift(d)}}
 function nearest(full){let best=1e9,bi=S.idx;const lo=full?0:-40,hi=full?N:40;
  for(let k=lo;k<hi;k++){const i=full?k:(S.idx+k+N)%N,dx=pts[i].x-S.x,dz=pts[i].z-S.z,d=dx*dx+dz*dz;if(d<best){best=d;bi=i}}
@@ -394,53 +447,55 @@ function step(dt,inp){
  const d=nearest(false);if(d>30)nearest(true);
  S.surf=Math.abs(S.lat)>W/2+.3?'grass':surfAt(S.idx/N);const sf=SURF[S.surf];S.mu=sf.mu*WX[wx][S.surf];const mu=S.mu,g=9.81;
  S.st+=(inp.st-S.st)*Math.min(1,dt*7);S.thr+=(inp.thr-S.thr)*Math.min(1,dt*10);S.brk+=(inp.brk-S.brk)*Math.min(1,dt*12);S.hb=inp.hb;
- const v=Math.hypot(S.vx,S.vy),counter=S.st*S.r<0&&Math.abs(S.beta)>.08,delta=S.st*P.maxSt/(counter?1:1+Math.abs(S.vx)/30); // full lock allowed when counter-steering a slide
- const u=Math.max(Math.abs(S.vx),1.5),sgn=S.vx>=0?1:-1;
- S.af=Math.atan2(S.vy+P.a*S.r,u)-delta*sgn;S.ar=Math.atan2(S.vy-P.b*S.r,u);
- // load transfer from last step's longitudinal accel (h = CG height): throttle loads the rear, braking loads the front
- S.axF=(S.axF||0)+((S.ax||0)-(S.axF||0))*Math.min(1,dt*10);const dN=clamp(P.m*S.axF*.34/P.L,-.35*P.m*g,.35*P.m*g);
- const Nf=Math.max(P.m*g*P.b/P.L-dN,80),Nr=Math.max(P.m*g*P.a/P.L+dN,80);
- // drive goes to the REAR axle only (solid axle, like a cross kart). Demand above rear grip = wheelspin.
- let Fx=0,Fxd=0;const reverse=S.brk>.5&&S.vx<.6&&inp.thr<.05,ratio=P.gears[S.gear-1];
- // engine: rpm follows the rear wheels (plus wheelspin); below ~3500 rpm the clutch slips so you can launch
- let rpmT=Math.abs(S.vx)/P.rw*ratio*9.549*(1+.4*S.ws);if(rpmT<3500)rpmT=Math.max(rpmT,P.idle+S.thr*4200);
- S.rpm+=(Math.min(rpmT,P.red+250)-S.rpm)*Math.min(1,dt*18);S.shiftT=Math.max(0,S.shiftT-dt);
- const limiter=S.rpm>=P.red;
- if(S.auto&&!reverse){if(S.rpm>P.red-450&&S.gear<6&&S.shiftT<=0)shift(1);else if(S.rpm<5200&&S.gear>1&&S.shiftT<=0&&(S.gear>2||Math.abs(S.vx)<5)&&Math.abs(S.vx)/P.rw*P.gears[S.gear-2]*9.549<P.red-1500)shift(-1)} // auto box: holds 2nd in slow corners like a driver would
- if(reverse)Fxd=S.vx>-4?-.35*P.Fe*S.brk:0;
- else if(S.shiftT>0||limiter)Fxd=0;
- else if(S.thr>.02)Fxd=S.thr*torque(S.rpm)*ratio*P.eff/P.rw;
- else if(S.vx>1)Fxd=-.05*P.Tpk*(S.rpm/P.red)*ratio/P.rw; // engine braking on lift-off
- const capR=mu*Nr*1.25,capF=mu*Nf;
- const wsT=clamp((Math.abs(Fxd)/capR-1)*1.5,0,1);S.ws+=(wsT-S.ws)*Math.min(1,dt*(wsT>S.ws?6:8));Fx=Math.abs(Fxd)>capR?Math.sign(Fxd)*capR*(1-.1*S.ws):Fxd;
- // brakes 60% front / 40% rear, each limited by its axle's grip; a locked axle loses side grip
- const Bt=reverse?0:S.brk*P.Fb,BfD=Bt*.6,BrD=Bt*.4+(S.hb?1400:0);
- const Bf=Math.min(BfD,capF),Br=Math.min(BrD,capR);S.lockF=BfD>capF*.98&&Math.abs(S.vx)>2;S.lockR=(BrD>capR*.98||S.hb)&&Math.abs(S.vx)>2;
- const Fb=Bf+Br,roll=sf.roll*P.m*g+P.CdA*v*v;
- // combined slip (friction circle per axle): what drive/brake uses is not available sideways
- // loose ground: a spinning rear tyre keeps more side grip (it digs in), so a power slide can be caught with counter-steer
- const loose=S.surf!=='tarmac',rL=Math.abs(Fx)>Br?Math.abs(Fx):Br,capRl=capR*Math.sqrt(Math.max(1-(loose?.65:.72)*(rL/capR)**2,0))*(1-(loose?.3:.45)*S.ws)*(S.lockR?.45:1)+1;
- const capFl=capF*Math.sqrt(Math.max(1-.8*(Bf/capF)**2,0))*(S.lockF?.5:1)+1;
- // tyre curve: on tarmac grip peaks (~6-8 deg) and falls off beyond it; on gravel and mud the tyre ploughs into the surface,
- // so sliding grip stays close to peak (mud most of all). That is what lets a driver hold and catch a drift.
- const SHP=S.surf==='tarmac'?1.45:S.surf==='mud'?1.05:1.2;const tyre=(al,C,cap)=>-cap*Math.sin(SHP*Math.atan(C*al/(SHP*cap)));
- const sk=Math.min(1,.35+.65*mu/1.05);const Fyf=tyre(S.af,P.Cf*sk,capFl),Fyr=tyre(S.ar,P.Cr*sk,capRl); // loose surfaces: softer, more progressive slides
+ const v=Math.hypot(S.vx,S.vy),counter=S.st*S.r<0&&Math.abs(S.beta)>.08, // full lock allowed when counter-steering a slide
+  // caster: once the kart slides, the front wheels swing towards the direction of travel by themselves, as a loosely held real wheel does
+  caster=S.vx>3?Math.sign(S.beta)*Math.max(0,Math.abs(S.beta)-.06)*P.caster:0,hand=S.st*P.maxSt/(counter?1:1+Math.abs(S.vx)/30),
+  delta=S.delta=clamp(hand*caster>0?Math.sign(hand)*Math.max(Math.abs(hand),Math.abs(caster)):hand+caster,-P.maxSt,P.maxSt);
+ const u=Math.max(Math.abs(S.vx),1.5),sgn=S.vx>=0?1:-1,vyf=S.vy+P.a*S.r,vyr=S.vy-P.b*S.r;
+ S.af=Math.atan2(vyf,u)-delta*sgn;S.ar=Math.atan2(vyr,u);
+ // weight transfer: throttle loads the rear, braking loads the front, cornering loads the outside wheels
+ S.axF+=(S.ax-S.axF)*Math.min(1,dt*9);S.ayF+=(S.ay-S.ayF)*Math.min(1,dt*9);
+ const W0=P.m*g,dN=clamp(P.m*S.axF*P.h/P.L,-.3*W0,.36*W0),bump=1+Math.min(v/12,1)*sf.rough*(8*Math.sin(S.dist*1.9)+6*Math.sin(S.dist*3.1+1));
+ const Nf=Math.max(W0*P.b/P.L-dN,60)*bump,Nr=(W0*P.a/P.L+dN)*bump,dY=clamp(P.m*S.ayF*P.h/P.tr*.5,-.45*Nr,.45*Nr);
+ // engine and gearbox: rpm follows the rear wheels, so wheelspin makes the revs flare; the clutch slips below launch revs
+ const reverse=S.brk>.5&&S.vx<.6&&inp.thr<.05,ratio=P.gears[S.gear-1],gRpm=(w,k)=>w*P.gears[k-1]*9.549;
+ let rpmT=Math.abs(S.wr)*ratio*9.549;const slipClutch=rpmT<P.idle+S.thr*5500;if(slipClutch)rpmT=P.idle+S.thr*5500;
+ S.rpm+=(Math.min(rpmT,P.red+250)-S.rpm)*Math.min(1,dt*25);S.shiftT=Math.max(0,S.shiftT-dt);
+ if(S.auto&&!reverse&&S.shiftT<=0){const w=v/P.rw,rg=gRpm(w,S.gear);
+  if(S.gear<6&&(rg>P.red-900||(S.rpm>P.red-400&&rg>.6*P.red)))shift(1);
+  else if(S.gear>1&&(S.gear>2||v<5)&&gRpm(w,S.gear-1)<.52*P.red)shift(-1)} // auto box: holds 2nd in slow corners like a driver would
+ let Td=0;if(reverse)Td=S.vx>-4?-.45*W0*P.rw*S.brk:0;
+ else if(S.shiftT<=0&&S.rpm<P.red){if(S.thr>.02)Td=S.thr*torque(S.rpm)*ratio*P.eff;if(S.wr>3)Td-=(1-S.thr)*.14*P.Tpk*(S.rpm/P.red)*ratio} // engine braking on lift-off
+ // rear axle: both wheels turn together, each with its own load and ground speed. Solved implicitly so it stays stable at 240 Hz.
+ const Jr=P.Jw+(slipClutch||S.shiftT>0?0:P.Je*ratio*ratio),capR=mu*P.rearGrip,hy=P.tr/2;let FxR=0,Fyr=0,Mz=0,dF=0;
+ for(const s of[-1,1]){const cap=capR*(Nr/2-s*dY),vx=S.vx-S.r*s*hy;tyre(sf,cap,vx,vyr,S.wr*P.rw);const f=TF[0];FxR+=f;Fyr+=TF[1];Mz-=s*hy*f;
+  dF+=Math.max(0,(tyre(sf,cap,vx,vyr,S.wr*P.rw+.05)[0]-f)/.05)}
+ const brkR=(reverse?0:S.brk*P.Fb*.4)+(S.hb?P.Hb:0),brkF=reverse?0:S.brk*P.Fb*.6;
+ const spin1=(w,T,F,d,J,R,B)=>{const k=dt/(J+dt*d*R*R);w+=k*(T-F*R);const b=k*B*R;return Math.abs(w)<=b?0:w-Math.sign(w)*b};
+ S.wr=spin1(S.wr,Td,FxR,dF,Jr,P.rw,brkR);
+ // front axle: free-rolling, steered, brakes only
+ const cd=Math.cos(delta),sd=Math.sin(delta),fx=S.vx*cd+vyf*sd,fy=vyf*cd-S.vx*sd,capF=mu*Nf;tyre(sf,capF,fx,fy,S.wf*P.rf);const FxF=TF[0],Fyf=TF[1];
+ S.wf=spin1(S.wf,0,FxF,Math.max(0,(tyre(sf,capF,fx,fy,S.wf*P.rf+.05)[0]-FxF)/.05),1,P.rf,brkF);
+ // for the gauges, sound and dust: 0 = driving, 1 = spinning freely; and which axle is locked
+ const kr=(S.wr*P.rw-S.vx)/Math.max(Math.abs(S.wr*P.rw),3);S.ws=clamp((kr-sf.kp)/(.85-sf.kp),0,1);
+ S.lockF=v>2&&S.wf*P.rf<.3*fx;S.lockR=v>2&&S.wr*P.rw<.3*S.vx;
+ const roll=sf.roll*W0;
  S.beta=Math.abs(S.vx)>2?Math.atan2(S.vy,Math.abs(S.vx)):0;
  // slope: gravity along and across the kart from the ground gradient under it
  const h0=gAt(S.x,S.z),hx=gAt(S.x+.6,S.z),hz=gAt(S.x,S.z+.6);S.y=h0;S.gx=(hx-h0)/.6;S.gz=(hz-h0)/.6;
  const sn0=Math.sin(S.psi),cs0=Math.cos(S.psi),Fsx=-P.m*g*(S.gx*sn0+S.gz*cs0),Fsy=-P.m*g*(S.gx*cs0-S.gz*sn0);
- let FxT=Fx-(Fb+roll)*Math.sign(S.vx)+Fsx;
- if(Math.abs(S.vx)<.4&&Math.abs(Fx)<1&&Math.abs(Fsx)<Fb+roll+60){FxT=0;S.vx*=.9}
- S.ax=(FxT-Fyf*Math.sin(delta))/P.m;S.ay=(Fyr+Fyf*Math.cos(delta)+Fsy)/P.m;
- const rd=(P.a*Fyf*Math.cos(delta)-P.b*Fyr)/P.Iz;
- S.vx+=(S.ax+S.vy*S.r)*dt;S.vy+=(S.ay-S.vx*S.r)*dt;S.r+=rd*dt;
- if(v<3){const k=1-v/3,rk=S.vx*Math.tan(delta)/P.L;S.r+=(rk-S.r)*k*Math.min(1,dt*12);S.vy*=1-k*Math.min(1,dt*10)}
+ const drag=P.CdA*v*v;let FxT=FxR+FxF*cd-Fyf*sd+Fsx-roll*clamp(S.vx/.3,-1,1)-drag*S.vx/Math.max(v,1);const FyT=Fyr+Fyf*cd+FxF*sd+Fsy-drag*S.vy/Math.max(v,1);
+ S.ax=FxT/P.m;S.ay=(FyT-Fsy)/P.m;S.vx+=(S.ax+S.vy*S.r)*dt;S.vy+=(FyT/P.m-S.vx*S.r)*dt;
+ S.r+=(P.a*(Fyf*cd+FxF*sd)-P.b*Fyr+Mz)/P.Iz*dt;
+ if(v<.5&&S.thr<.02&&S.brk<.02&&Math.hypot(Fsx,Fsy)<700)S.vx=S.vy=S.r=S.wr=S.wf=0; // parked: hold still on slopes, as a driver would on the brake
  S.psi+=S.r*dt;const sn=Math.sin(S.psi),cs=Math.cos(S.psi);
  let wxv=S.vx*sn+S.vy*cs,wzv=S.vx*cs-S.vy*sn;
- // tyre wall: stop outward motion past the barrier line
- const lim=W/2+6.5;if(Math.abs(S.lat)>lim){const t=tang[S.idx],nx=-t.z,nz=t.x,s=Math.sign(S.lat),out=(wxv*nx+wzv*nz)*s;
-  S.x-=nx*s*(Math.abs(S.lat)-lim);S.z-=nz*s*(Math.abs(S.lat)-lim);if(out>0){wxv-=nx*s*out*1.1;wzv-=nz*s*out*1.1;wxv*=.6;wzv*=.6;S.r*=.5}
-  S.vx=wxv*sn+wzv*cs;S.vy=wxv*cs-wzv*sn}
+ // barrier: the kart's nose or side meets the tyre wall or fence drawn at BAR. It loses its speed into the barrier, keeps most of its
+ // speed along it, and bounces back a little, so you can always steer or reverse away.
+ S.hitT+=dt;const bt=tang[S.idx],nx=-bt.z,nz=bt.x,side=Math.sign(S.lat),along=Math.abs(sn*nx+cs*nz),lim=barAt(S.idx,S.lat)-.42-.7*Math.sqrt(1-Math.min(1,along*along))-1.15*along;
+ if(Math.abs(S.lat)>lim){const over=Math.abs(S.lat)-lim,out=(wxv*nx+wzv*nz)*side,c=Math.min(over,dt*3);S.x-=nx*side*c;S.z-=nz*side*c;
+  if(out>0){const tv=wxv*bt.x+wzv*bt.z,tl=Math.sign(tv)*Math.max(0,Math.abs(tv)-.3*out*1.2);wxv=bt.x*tl-nx*side*out*.2;wzv=bt.z*tl-nz*side*out*.2;S.r*=1-.6*Math.min(1,out/4);
+   if(S.hitT>.5)S.hit=out;S.hitT=0;S.vx=wxv*sn+wzv*cs;S.vy=wxv*cs-wzv*sn}}
  S.x+=wxv*dt;S.z+=wzv*dt;S.dist+=v*dt;
 }
 function gAt(x,z){const[i,l,a]=nearestIdx(x,z,S.idx);return heightAt(i,l,x,z,a)}
@@ -523,14 +578,26 @@ function deltaBest(){if(!T.bestTrace||!T.bestTrace.length)return null;const d=S.
 // ---------- Camera ----------
 let camMode=0;const camNames=['chase','cockpit','top'];
 function toggleCam(){camMode=(camMode+1)%3;$('cam').textContent='Camera: '+camNames[camMode]}
+// ---------- Track choice ----------
+function setTrack(k,go){if(!Object.hasOwn(TRACKS,k))return;const changed=k!==track;track=k;
+ for(const el of document.querySelectorAll('input[name=trk]'))el.checked=el.value===k;$('trk').value=k;if(!changed)return;
+ try{localStorage.setItem('ckt-track',k)}catch(e){}
+ layTrackSurface();layKerbs();for(const c of CORN)c.surf=surfAt(c.mid/N);mapBase.width=0;skP.fill(0);skG.attributes.position.updateRange.count=-1;skG.attributes.position.needsUpdate=true;skLast[0]=skLast[1]=null;
+ // a different track is a new session: laps, incidents and the ghost of the old one don't carry over
+ Object.assign(T,{t:0,lapStart:0,lap:0,sec:[],secStart:0,ns:0,laps:[],best:null,bestTrace:null,cur:[],mid:false});Object.assign(TR,{lapC:{},bestC:{},ev:[],inc:0,tip:'',tipT:-99,cur:-1,off:false,spin:false,surfT:{},lapsDone:[],lastCorners:null,savedBest:null});
+ G.cur=[];G.best=null;LOG.length=0;hist.length=0;logT=0;loadBest();renderEv();$('laps').innerHTML='<tr><td colspan="5" class="lbl" style="text-align:left">No laps yet</td></tr>';$('iCorners').innerHTML='<tr><td class="lbl">Complete two laps to compare corners</td></tr>';
+ reset(0);if(go&&(started||CD.on))lineUp()}
+$('trk').innerHTML=Object.entries(TRACKS).map(([k,t])=>`<option value="${k}">${t.n}</option>`).join('');$('trk').value=track;$('trk').onchange=e=>{setTrack(e.target.value,true);e.target.blur()};
+$('trkPick').innerHTML='<legend>Track</legend>'+Object.entries(TRACKS).map(([k,t])=>`<label><input type="radio" name="trk" value="${k}"${k===track?' checked':''}><i class="sw sw-${k}"></i><span><b>${t.n}</b><small>${t.d}</small></span></label>`).join('');
+$('trkPick').onchange=e=>setTrack(e.target.value);
 $('cam').onclick=toggleCam;$('rst').onclick=()=>{reset();R.domElement.focus()};
 $('wx').onchange=e=>{wx=e.target.value;applyWeather();$('wx').blur()};
 const camPos=new THREE.Vector3(0,5,-8);
 function placeCam(dt){const sn=Math.sin(S.psi),cs=Math.cos(S.psi);
  if(R.xr.isPresenting){rig.position.set(S.x-sn*.26,S.y+1.12,S.z-cs*.26);rig.rotation.set(0,S.psi+Math.PI,0);cam.position.set(0,0,0);return}
  rig.position.set(0,0,0);rig.rotation.set(0,0,0);
- const shake=S.surf==='tarmac'?0:Math.min(Math.hypot(S.vx,S.vy)/25,1)*(S.surf==='gravel'?.012:.02),jx=(Math.random()-.5)*shake,jy=(Math.random()-.5)*shake;
- if(camMode===1){cam.position.set(S.x-sn*.22+jx,S.y+1.16+jy,S.z-cs*.22);cam.lookAt(S.x+sn*10,S.y+.9+(S.gx*sn+S.gz*cs)*10,S.z+cs*10);return}
+ const shake=S.surf==='tarmac'?0:Math.min(Math.hypot(S.vx,S.vy)/25,1)*SURF[S.surf].rough,jx=(Math.random()-.5)*shake,jy=(Math.random()-.5)*shake;
+ if(camMode===1){cam.position.set(S.x-sn*.22+jx,S.y+1.16+jy+BODY.h,S.z-cs*.22);cam.lookAt(S.x+sn*10,S.y+.9+(S.gx*sn+S.gz*cs)*10,S.z+cs*10);return}
  if(camMode===2){cam.position.set(S.x,S.y+45,S.z-10);cam.lookAt(S.x,S.y,S.z);return}
  const tgt=new THREE.Vector3(S.x-sn*6,S.y+2.7,S.z-cs*6);camPos.lerp(tgt,Math.min(1,dt*4));const gy=gAt(camPos.x,camPos.z)+1.2;if(camPos.y<gy)camPos.y=gy;cam.position.set(camPos.x+jx*2,camPos.y+jy*2,camPos.z);cam.lookAt(S.x+sn*3,S.y+.8,S.z+cs*3)}
 // ---------- Panel drawing ----------
@@ -563,9 +630,7 @@ function coach(){const fs=Math.abs(S.af)*57.3,rs=Math.abs(S.ar)*57.3,v=Math.hypo
  if(rs>14)return 'Rear is sliding. Keep steering inputs small and look where you want to go.';
  if(fs>10&&rs<6)return 'Understeer: the front is washing out. Brake earlier in a straight line, then turn.';
  if(S.brk>.3&&Math.abs(S.st)>.6)return 'Braking while turning hard on '+SURF[S.surf].n.toLowerCase()+'. Finish braking before turn-in.';
- if(S.surf==='mud')return 'Mud: grip is about half of tarmac. Smooth inputs and early braking.';
- if(S.surf==='gravel')return 'Gravel: a little slide helps rotation. Use throttle to steer the rear.';
- return 'Tarmac: highest grip. Use the full track width and brake hard in a straight line.'}
+ return SURF[S.surf].tip}
 // ---------- Training: corners, ghost, incidents, instructor, report ----------
 // Corners: where the centreline turns more than ~20° within ±12 samples.
 const CORN=[];{const turn=i=>{const a=tang[(i-8+N)%N],b=tang[(i+8)%N];return Math.atan2(a.x*b.z-a.z*b.x,a.x*b.x+a.z*b.z)};
@@ -574,10 +639,10 @@ const CORN=[];{const turn=i=>{const a=tang[(i-8+N)%N],b=tang[(i+8)%N];return Mat
  for(let i=CORN.length-1;i>0;i--)if(CORN[i][2]===CORN[i-1][2]&&CORN[i][0]-CORN[i-1][1]<12){CORN[i-1][1]=CORN[i][1];CORN.splice(i,1)}
  const RAW=CORN.map(c=>c.slice());CORN.forEach((c,i)=>{const pe=i?(RAW[i-1][1]+c[0])>>1:-1,ne=i<RAW.length-1?(c[1]+RAW[i+1][0])>>1:N;const s=Math.max(0,c[0]-10,pe+1),e=Math.min(N-2,c[1]+10,ne),mid=(c[0]+c[1])>>1;
   CORN[i]={id:i,name:'T'+(i+1),s,e,mid,dir:c[2]<0?'left':'right',surf:surfAt(mid/N)}})}
-const TR={lapC:{},bestC:{},hist:[],ev:[],inc:0,tip:'',tipT:-99,cur:-1,off:false,wall:false,spin:false,surfT:{},lapsDone:[]};
+const TR={lapC:{},bestC:{},hist:[],ev:[],inc:0,tip:'',tipT:-99,cur:-1,off:false,spin:false,surfT:{},lapsDone:[]};
 const G={cur:[],best:null};
-const LS='ckt-best-v1';
-try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d&&d.g&&d.bt){G.best=d.g;T.bestTrace=d.bt;TR.bestC=d.bc||{};TR.savedBest=d.t}}catch(e){}
+const LS=()=>'ckt-best-v2-'+track; // v2: the driving model changed, so older laps don't compare
+function loadBest(){try{const d=JSON.parse(localStorage.getItem(LS())||'null');if(d&&d.g&&d.bt){G.best=d.g;T.bestTrace=d.bt;TR.bestC=d.bc||{};TR.savedBest=d.t}}catch(e){}}loadBest();
 function inCorner(i){for(const c of CORN)if(i>=c.s&&i<=c.e)return c;return null}
 function addEv(type,txt){const c=inCorner(S.idx);TR.ev.unshift({t:T.t,lap:T.lap,type,txt:txt+(c?' at '+c.name:' on '+SURF[S.surf].n.toLowerCase())});TR.inc++;if(TR.ev.length>200)TR.ev.pop();renderEv()}
 function trainStep(){const v=Math.hypot(S.vx,S.vy),c=inCorner(S.idx),h=1/240;
@@ -588,7 +653,7 @@ function trainStep(){const v=Math.hypot(S.vx,S.vy),c=inCorner(S.idx),h=1/240;
  if(prev>=0&&TR.cur!==prev){const r=TR.lapC[prev];if(r&&!r.tout){r.tout=T.t;r.vout=v}}
  // incidents
  const off=S.surf==='grass';if(off&&!TR.off)addEv('off','Off track');TR.off=off;
- const wall=Math.abs(S.lat)>W/2+6.3;if(wall&&!TR.wall&&v>3)addEv('wall','Hit tyre wall at '+Math.round(v*3.6)+' km/h');TR.wall=wall;
+ if(S.hit>1.5)addEv('wall','Hit the '+(barAt(S.idx,S.lat)<FENCE-.35?'tyre wall':'fence')+' at '+Math.round(Math.hypot(v,S.hit)*3.6)+' km/h');S.hit=0;
  const t=tang[S.idx],ang=Math.abs(Math.atan2(Math.sin(S.psi-Math.atan2(t.x,t.z)),Math.cos(S.psi-Math.atan2(t.x,t.z))));
  const spin=ang>1.75&&v>2;if(spin&&!TR.spin)addEv('spin','Spin');TR.spin=spin}
 function cornerLoss(lapC){return CORN.map(c=>{const r=lapC[c.id],b=TR.bestC[c.id];if(!r||!r.tout)return null;const ct=r.tout-r.tin;
@@ -605,8 +670,8 @@ function onLap(L,wasBest){const cl=cornerLoss(TR.lapC);L.corners=cl.map(x=>({id:
  else if(wasBest){TR.tip=`Lap ${L.n} is your best: ${fmt(L.t)}. The ghost now shows this lap.`;TR.tipT=T.t}
  for(const x of cl)if(!TR.bestC[x.c.id]||x.ct<TR.bestC[x.c.id].ct)TR.bestC[x.c.id]={ct:x.ct,vin:x.r.vin,vmin:x.r.vmin,vout:x.r.vout};
  TR.lastCorners=L.corners;
- if(wasBest&&(!TR.savedBest||L.t<TR.savedBest)){G.best=G.cur.filter((_,i)=>i%2===0);TR.savedBest=L.t;try{localStorage.setItem(LS,JSON.stringify({t:L.t,g:G.best,bt:T.bestTrace.filter((_,i)=>i%2===0),bc:TR.bestC}))}catch(e){}}
- else try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){d.bc=TR.bestC;localStorage.setItem(LS,JSON.stringify(d))}}catch(e){}
+ if(wasBest&&(!TR.savedBest||L.t<TR.savedBest)){G.best=G.cur.filter((_,i)=>i%2===0);TR.savedBest=L.t;try{localStorage.setItem(LS(),JSON.stringify({t:L.t,g:G.best,bt:T.bestTrace.filter((_,i)=>i%2===0),bc:TR.bestC}))}catch(e){}}
+ else try{const d=JSON.parse(localStorage.getItem(LS())||'null');if(d){d.bc=TR.bestC;localStorage.setItem(LS(),JSON.stringify(d))}}catch(e){}
  renderCorners()}
 // ghost kart
 const ghost=new THREE.Group();scene.add(ghost);ghost.visible=false;
@@ -618,7 +683,7 @@ function ghostAt(lt){const g=G.best;if(!g||g.length<2||lt>g[g.length-1][0])retur
 function placeGhost(){const q=started&&$('ghostOn').checked?ghostAt(T.t-T.lapStart):null;ghost.visible=!!q;if(q){ghost.position.set(q[0],groundAt(q[0],q[1]),q[1]);ghost.rotation.y=q[2]}}
 // instructor screen
 const mapC=$('map'),mx=mapC.getContext('2d');let bx=[1e9,-1e9,1e9,-1e9];for(const p of pts){bx[0]=Math.min(bx[0],p.x);bx[1]=Math.max(bx[1],p.x);bx[2]=Math.min(bx[2],p.z);bx[3]=Math.max(bx[3],p.z)}
-const SC={tarmac:'#5b6168',gravel:'#a88f6c',mud:'#6b4a2b'};
+const SC={tarmac:'#5b6168',gravel:'#a88f6c',dirt:'#8a5a3a',mud:'#4a3220',sand:'#d2b57f'};
 const mapBase=document.createElement('canvas'); // the track never changes, so draw it once per canvas size
 function drawMap(){fitCanvas(mapC);const w=mapC.width,h=mapC.height,pad=42*devicePixelRatio,sc=Math.min((w-2*pad)/(bx[1]-bx[0]),(h-2*pad)/(bx[3]-bx[2]));
  const X=x=>w/2+(x-(bx[0]+bx[1])/2)*sc*-1,Y=z=>h/2-(z-(bx[2]+bx[3])/2)*sc;if(!w||!h)return;
@@ -656,20 +721,20 @@ function buildReport(){const L=TR.lapsDone,n=L.length,ts=L.map(l=>l.t),best=n?Ma
  if(theo&&best&&best-theo>.5)tips.push(`Theoretical best ${fmt(theo)} is ${(best-theo).toFixed(2)} s faster than your best lap: you have the pace, now put the sectors together.`);
  if(!tips.length)tips.push(n?'Clean, consistent session. Try the next weather condition.':'Complete at least one full lap to get a report.');
  const k=(l,v)=>`<div class="cell"><span class="lbl">${l}</span><b>${v}</b></div>`;
- const html=`<h2 id="repT">Session report</h2><div class="lbl">${new Date().toLocaleString()} · weather: ${esc($('wx').selectedOptions[0].text)} · ${n} timed lap${n===1?'':'s'} · ${fmt(T.t).slice(0,-4)} driven</div>
+ const html=`<h2 id="repT">Session report</h2><div class="lbl">${new Date().toLocaleString()} · track: ${TRACKS[track].n} · weather: ${esc($('wx').selectedOptions[0].text)} · ${n} timed lap${n===1?'':'s'} · ${fmt(T.t).slice(0,-4)} driven</div>
  <div class="kpis">${k('Best lap',fmt(best))}${k('Average lap',fmt(avg))}${k('Consistency (sd)',sd==null?'–':'±'+sd.toFixed(2)+' s')}${k('Theoretical best',fmt(theo))}${k('Off tracks',cnt('off'))}${k('Spins',cnt('spin'))}${k('Wall hits',cnt('wall'))}</div>
  <h3>What to work on</h3><ul>${tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
  <h3>Laps</h3><div class="scroll"><table><thead><tr><th>Lap</th><th>S1</th><th>S2</th><th>S3</th><th>Time</th><th>Gap</th><th>Incidents</th></tr></thead><tbody>${L.map(l=>`<tr${l.t===best?' class="best"':''}><td>${l.n}</td>${l.s.map(x=>`<td>${x.toFixed(2)}</td>`).join('')}<td>${fmt(l.t)}</td><td>+${(l.t-best).toFixed(2)}</td><td>${l.inc}</td></tr>`).join('')||'<tr><td colspan="7" class="lbl">No timed laps</td></tr>'}</tbody></table></div>
  <h3 style="margin-top:14px">Corners</h3><div class="scroll"><table><thead><tr><th>Corner</th><th>Surface</th><th>Best time</th><th>Best min speed</th><th>Avg loss</th><th>Most common issue</th></tr></thead><tbody>${cs.map(x=>`<tr><td>${x.c.name} ${x.c.dir}</td><td>${x.c.surf}</td><td>${x.b?x.b.ct.toFixed(2)+' s':'–'}</td><td>${x.b?Math.round(x.b.vmin*3.6)+' km/h':'–'}</td><td>${x.avgL?'+'+x.avgL.toFixed(2)+' s':'–'}</td><td style="white-space:normal;text-align:left">${esc(x.top)}</td></tr>`).join('')}</tbody></table></div>
  <h3 style="margin-top:14px">Time on each surface</h3><div>${Object.entries(TR.surfT).map(([s,t])=>`${SURF[s].n}: ${Math.round(t/tot*100)}%`).join(' · ')}</div>
  <div class="row" style="margin-top:16px"><button class="pri" id="repCopy">Copy report</button><button id="repClose">Close</button></div><div id="repMsg" class="lbl"></div>`;
- const text=`Cross kart session report\n${n} laps, best ${fmt(best)}, average ${fmt(avg)}, sd ${sd==null?'-':sd.toFixed(2)}, theoretical ${fmt(theo)}\nOff tracks ${cnt('off')}, spins ${cnt('spin')}, wall hits ${cnt('wall')}\n\nWork on:\n${tips.map(t=>'- '+t).join('\n')}\n\nLaps:\n${L.map(l=>`${l.n}: ${fmt(l.t)} (${l.s.map(x=>x.toFixed(2)).join(' / ')})`).join('\n')}\n\nCorners:\n${cs.map(x=>`${x.c.name} ${x.c.surf}: best ${x.b?x.b.ct.toFixed(2):'-'} s, avg loss ${x.avgL.toFixed(2)} s, ${x.top}`).join('\n')}`;
+ const text=`Cross kart session report\nTrack: ${TRACKS[track].n}\n${n} laps, best ${fmt(best)}, average ${fmt(avg)}, sd ${sd==null?'-':sd.toFixed(2)}, theoretical ${fmt(theo)}\nOff tracks ${cnt('off')}, spins ${cnt('spin')}, wall hits ${cnt('wall')}\n\nWork on:\n${tips.map(t=>'- '+t).join('\n')}\n\nLaps:\n${L.map(l=>`${l.n}: ${fmt(l.t)} (${l.s.map(x=>x.toFixed(2)).join(' / ')})`).join('\n')}\n\nCorners:\n${cs.map(x=>`${x.c.name} ${x.c.surf}: best ${x.b?x.b.ct.toFixed(2):'-'} s, avg loss ${x.avgL.toFixed(2)} s, ${x.top}`).join('\n')}`;
  return{html,text}}
 $('repBtn').onclick=()=>{const r=buildReport();$('repBox').innerHTML=r.html;$('rep').classList.add('open');$('repClose').onclick=()=>$('rep').classList.remove('open');$('repClose').focus();
  $('repCopy').onclick=async()=>{try{await navigator.clipboard.writeText(r.text);$('repMsg').textContent='Report copied.'}catch(e){$('repMsg').textContent='Clipboard is blocked here.'}}};
 $('rep').addEventListener('click',e=>{if(e.target.id==='rep')$('rep').classList.remove('open')});
 // ---------- Effects: roost, smoke, tyre tracks ----------
-const TRK={tarmac:[.05,.05,.05],gravel:[.33,.27,.2],mud:[.16,.11,.06],grass:[.22,.26,.13]};
+const TRK={tarmac:[.05,.05,.05],gravel:[.33,.27,.2],mud:[.16,.11,.06],dirt:[.27,.17,.1],sand:[.6,.49,.32],grass:[.22,.26,.13]};
 function effects(dt,sn,cs){const v=Math.hypot(S.vx,S.vy);if(v<1.5)return;const wet={dry:0,damp:.35,wet:.7,storm:1}[wx],sf=SURF[S.surf],loose=S.surf!=='tarmac';
  const slideR=Math.abs(S.ar),hard=slideR>.12||S.ws>.25||S.lockR;
  for(const side of[1,-1]){const ox=-.85*sn+side*.72*cs,oz=-.85*cs-side*.72*sn,x=S.x+ox,z=S.z+oz,y=S.y+S.gx*ox+S.gz*oz;
@@ -677,9 +742,10 @@ function effects(dt,sn,cs){const v=Math.hypot(S.vx,S.vy);if(v<1.5)return;const w
   const rate=loose?(S.ws*1.2+slideR*2+v/60)*(S.surf==='grass'?.4:1):(S.ws>.4||slideR>.25||S.lockR?.8:0);
   if(Math.random()<rate*dt*60*.5){const back=.4+Math.random()*.5,c=sf.dust;
    if(loose){emit(CLUMP,x,y+.2,z,-S.vx*sn*back*.35+(Math.random()-.5)*2.5-sn*S.ws*6,1.5+Math.random()*3,-S.vx*cs*back*.35+(Math.random()-.5)*2.5-cs*S.ws*6,1.1,S.surf==='mud'?[.2,.14,.08]:c);CLUMP.v[(CLUMP.i+CLUMP.n-1)%CLUMP.n].g=y+.05}
-   if(!loose||(S.surf==='gravel'&&wet<.5)||(S.surf==='grass'&&wet<.3))emit(DUST,x,y+.4,z,(Math.random()-.5)*1.5-sn*v*.15,.6+Math.random(),(Math.random()-.5)*1.5-cs*v*.15,2.2,loose?c.map(k=>k*1.1):[.75,.75,.75])}}}
+   if(!loose||(S.surf!=='mud'&&S.surf!=='grass'&&wet<.5)||(S.surf==='grass'&&wet<.3))emit(DUST,x,y+.4,z,(Math.random()-.5)*1.5-sn*v*.15,.6+Math.random(),(Math.random()-.5)*1.5-cs*v*.15,2.2,loose?c.map(k=>k*1.1):[.75,.75,.75])}}}
 // ---------- Start lights ----------
 const CD={on:false,t:0,lit:0,hold:0};
+function lineUp(){started=false;reset(0);CD.on=true;CD.t=0;CD.lit=0;CD.hold=.3+Math.random()*1.2;$('coach').textContent='Watch the start lights. Go when all five go out.'}
 function countdown(dt){CD.t+=dt;const n=Math.min(5,Math.floor(CD.t/.7));if(n!==CD.lit){CD.lit=n;lights.forEach((l,i)=>l.material.color.setHex(i<n?0xff1a1a:0x330606));if(n)beep(520,.12)}
  if(CD.lit===5&&CD.t>3.5+CD.hold){CD.on=false;lights.forEach(l=>l.material.color.setHex(0x330606));started=true;T.lap=1;T.t=0;T.lapStart=0;T.secStart=0;beep(880,.25);$('coach').textContent='Lights out. Go!'}}
 // ---------- Sound: engine, tyres, gravel, wind (Web Audio, synthesised) ----------
@@ -698,7 +764,7 @@ function audioTick(){const c=AU.ctx;if(!c)return;const t=c.currentTime,v=Math.hy
  AU.o1.frequency.setTargetAtTime(f,t,.015);AU.o2.frequency.setTargetAtTime(f/2,t,.015);AU.o3.frequency.setTargetAtTime(f*2.01,t,.015);
  AU.lp.frequency.setTargetAtTime(350+S.thr*2600+S.rpm*.18,t,.03);AU.eng.gain.setTargetAtTime(S.shiftT>0?.03:(lim?(Math.random()<.5?.02:.14):.05+.11*S.thr),t,.02);
  const slideR=Math.abs(S.ar)+Math.abs(S.af)*.5;AU.squeal.g.gain.setTargetAtTime(S.surf==='tarmac'?Math.min(.22,Math.max(0,slideR-.09)*1.1+(S.ws>.3?.08:0)+(S.lockF||S.lockR?.12:0))*Math.min(v/8,1):0,t,.05);
- AU.crunch.g.gain.setTargetAtTime(S.surf==='tarmac'?0:Math.min(.5,v/30*(S.surf==='gravel'?.5:.3)+S.ws*.15+slideR*.2),t,.08);AU.wind.g.gain.setTargetAtTime(Math.min(.25,v*v/7000),t,.1)}
+ AU.crunch.g.gain.setTargetAtTime(S.surf==='tarmac'?0:Math.min(.5,v/30*(S.surf==='gravel'?.5:S.surf==='sand'?.4:.3)+S.ws*.15+slideR*.2),t,.08);AU.wind.g.gain.setTargetAtTime(Math.min(.25,v*v/7000),t,.1)}
 $('snd').onclick=()=>{initAudio();AU.on=!AU.on;if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume();$('snd').textContent=AU.on?'Sound: on':'Sound: off'};
 $('gbox').onchange=e=>{S.auto=e.target.value==='auto';$('gbox').blur()};
 // ---------- Main loop ----------
@@ -714,6 +780,7 @@ function adaptRes(ms){if(AQ.done||R.xr.isPresenting||document.hidden||ms>250)ret
  const set=v=>{R.setPixelRatio(v);resize();AQ.skip=20};
  if(AQ.prev&&avg>AQ.prev*.93){AQ.done=true;set(AQ.pr);return}
  AQ.prev=0;if(avg>20.5&&pr>.75){AQ.pr=pr;AQ.prev=avg;set(Math.max(.75,pr*.82))}}
+const BODY={p:0,vp:0,q:0,vq:0,h:0,vh:0};
 reset(0);
 let lastT=0;
 R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);const now=performance.now();if(started)adaptRes(now-lastT);lastT=now;let inp=started||CD.on?readInput():{thr:0,brk:0,st:0,hb:0};if(CD.on){inp={thr:inp.thr,brk:0,st:0,hb:0};countdown(dt)}
@@ -723,9 +790,14 @@ R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);const now=perfor
  if(started&&T.t-logT>=.05){logT=T.t;const row=[+T.t.toFixed(2),T.lap,+S.x.toFixed(2),+S.z.toFixed(2),+(v*3.6).toFixed(1),+S.thr.toFixed(2),+S.brk.toFixed(2),+S.st.toFixed(2),S.hb,S.surf,+S.mu.toFixed(2),+(S.af*57.3).toFixed(1),+(S.ar*57.3).toFixed(1),+(S.ax/9.81).toFixed(2),+(S.ay/9.81).toFixed(2),+(S.beta*57.3).toFixed(1),+S.ws.toFixed(2),S.gear,Math.round(S.rpm),+S.y.toFixed(2)];
   LOG.push(row);if(LOG.length>40000)LOG.shift();T.cur.push([S.dist-T.lapDist0,T.t-T.lapStart]);G.cur.push([T.t-T.lapStart,S.x,S.z,S.psi,v*3.6]);
   hist.push([T.t,v*3.6,S.thr,S.brk,S.ax/9.81,S.ay/9.81]);while(hist.length&&hist[0][0]<T.t-15)hist.shift()}
- const snK=Math.sin(S.psi),csK=Math.cos(S.psi),slF=S.gx*snK+S.gz*csK,slL=S.gx*csK-S.gz*snK;S.axV=(S.axV||0)+((S.ax||0)-(S.axV||0))*Math.min(1,dt*6);S.ayV=(S.ayV||0)+((S.ay||0)-(S.ayV||0))*Math.min(1,dt*6);
- kart.position.set(S.x,S.y+(S.surf==='tarmac'?0:Math.sin(T.t*31)*.006*Math.min(Math.hypot(S.vx,S.vy)/10,1)),S.z);kart.rotation.set(-Math.atan(slF)-S.axV*.005,S.psi,Math.atan(slL)+S.ayV*.0045,'YXZ');const ws=kart.userData.wheels,sa=S.st*P.maxSt/(S.st*S.r<0&&Math.abs(S.beta)>.08?1:1+Math.abs(S.vx)/30);ws[0].rotation.y=ws[1].rotation.y=sa;
- if(MW.front.length){spin+=S.vx*dt/.29;for(const w of MW.front){w.rotation.set(spin,sa,0,'YXZ')}for(const w of MW.back)w.rotation.set(spin,0,0)}
+ const snK=Math.sin(S.psi),csK=Math.cos(S.psi),slF=S.gx*snK+S.gz*csK,slL=S.gx*csK-S.gz*snK;
+ // body on soft long-travel springs: it squats, dives, rolls and works over the bumps while the wheels stay on the ground
+ {const n=Math.ceil(dt/.01),q=dt/n,rg=SURF[S.surf].rough*Math.min(v/8,1),b1=rg*(Math.sin(S.dist*1.9)+.7*Math.sin(S.dist*3.1+1)),b2=rg*(Math.sin(S.dist*1.3+2)-.6*Math.sin(S.dist*2.7));
+  for(let i=0;i<n;i++)for(const[k,t]of[['p',-S.axF*.0075+b2*.9],['q',S.ayF*.0085+b2*.8],['h',b1]]){BODY['v'+k]+=((t-BODY[k])*230-BODY['v'+k]*11)*q;BODY[k]+=BODY['v'+k]*q}}
+ kart.position.set(S.x,S.y+BODY.h,S.z);kart.rotation.set(-Math.atan(slF)+BODY.p,S.psi,Math.atan(slL)+BODY.q,'YXZ');
+ for(const w of MW.all)w.position.y=w.userData.y0-BODY.h+Math.sin(BODY.p)*w.position.z-Math.sin(BODY.q)*w.position.x;
+ const ws=kart.userData.wheels,sa=S.delta;ws[0].rotation.y=ws[1].rotation.y=sa;
+ if(MW.front.length){spin+=S.wf*dt;spinR+=S.wr*dt;for(const w of MW.front){w.rotation.set(spin,sa,0,'YXZ')}for(const w of MW.back)w.rotation.set(spinR,0,0)}
  sun.position.set(S.x+SUNDIR.x*150,S.y+SUNDIR.y*150,S.z+SUNDIR.z*150);sun.target.position.set(S.x,S.y,S.z);sky.position.set(S.x,0,S.z);
  effects(dt,snK,csK);updP(DUST,dt,1.6,0);updP(CLUMP,dt,.4,9.81);if(rain.visible){rain.position.set(cam.position.x||S.x,(cam.position.y||S.y)-8,cam.position.z||S.z);rain.position.y-=(T.t*14)%11}
  audioTick();
@@ -739,7 +811,7 @@ R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);const now=perfor
   $('cTime').textContent=fmt(T.t-T.lapStart);if(started)$('coach').textContent=TR.tip&&T.t-TR.tipT<8?TR.tip:coach();
   if(panelSeen&&!R.xr.isPresenting){drawTrace();drawGG()}drawDash(kmh,del)}});
 // ---------- Start, VR, CSV ----------
-$('go').onclick=()=>{$('start').remove();initAudio();if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume();reset(0);CD.on=true;CD.t=0;CD.lit=0;CD.hold=.3+Math.random()*1.2;$('coach').textContent='Watch the start lights. Go when all five go out.';try{window.focus()}catch(_){}R.domElement.focus({preventScroll:true})};
+$('go').onclick=()=>{$('start').remove();initAudio();if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume();lineUp();try{window.focus()}catch(_){}R.domElement.focus({preventScroll:true})};
 const msg=t=>{$('msg').textContent=t};
 if(navigator.xr&&navigator.xr.isSessionSupported){navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(ok){$('vr').disabled=false;$('vr').textContent='Enter VR'}else msg('VR: no headset found. Open this page in a Quest browser to drive in VR.')}).catch(()=>msg('VR is blocked in this view. Open the standalone file on a headset.'))}
 else msg('VR: this browser has no WebXR. Use a Quest browser for VR.');
@@ -778,16 +850,16 @@ function mergeKart(root){root.updateMatrixWorld(true);const parts=[];root.traver
   for(const o of list)if(o!==owner)o.parent.remove(o);
   if(owner.isMesh){owner.geometry=g;owner.material=mat}else owner.add(new THREE.Mesh(g,mat))}}
 // ---------- 3D models: cross kart from 3D Builds; tyre stack and cone from Kenney Car Kit (CC0) ----------
-const MW={front:[],back:[],head:null};let spin=0;
+const MW={front:[],back:[],all:[],head:null};let spin=0,spinR=0;
 function loadModels(){if(!THREE.GLTFLoader){msg('3D models need the GLTF loader; showing the simple kart.');return}
  const L=new THREE.GLTFLoader(),bake=(root,fn)=>{root.updateMatrixWorld(true);let g=null,m=null;root.traverse(o=>{if(o.isMesh&&!g){g=o.geometry.clone();g.applyMatrix4(o.matrixWorld);m=o.material}});fn(g,m)};
  L.load('models/crosskart.gltf.json',gl=>{const m=gl.scene;mergeKart(m);m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}
-   if(/^wheel-front/.test(o.name))MW.front.push(o);if(/^wheel-back/.test(o.name))MW.back.push(o)});
+   if(/^wheel-front/.test(o.name))MW.front.push(o);if(/^wheel-back/.test(o.name))MW.back.push(o)});MW.all=[...MW.front,...MW.back];for(const w of MW.all)w.userData.y0=w.position.y;
   const ch=m.getObjectByName('character');if(ch)ch.visible=false;
   kart.add(m);prim.visible=false;if(!m.getObjectByName('driver'))kart.add(makeDriver());dash.position.set(0,.847,.409);dash.rotation.set(.467,Math.PI,0);dash.scale.setScalar(.48)},undefined,()=>msg('Could not load the 3D kart model; showing the simple kart.'));
  L.load('models/debris-tire.gltf.json',gl=>bake(gl.scene,(g,mt)=>{if(!g)return;g.rotateZ(Math.PI/2);g.scale(1.6,1.6,1.6);const old=window.__bar,M=new THREE.Matrix4(),im=new THREE.InstancedMesh(g,mt,old.count*2);let n=0;
   for(let i=0;i<old.count;i++){old.getMatrixAt(i,M);const e=M.elements;for(const h of[.25,.73]){M.makeTranslation(e[12],e[13]-.18+h,e[14]);im.setMatrixAt(n++,M)}}
-  im.count=n;im.castShadow=true;addCells(im,40,{geometry:new THREE.CylinderGeometry(.42,.42,.36,14),material:new THREE.MeshStandardMaterial({color:0x060607,roughness:1})},65);scene.remove(old)}));
+  im.count=n;im.castShadow=true;addCells(im,16,{geometry:new THREE.CylinderGeometry(.42,.42,.36,10),material:new THREE.MeshStandardMaterial({color:0x060607,roughness:1})},22);scene.remove(old)}));
  L.load('models/cone.gltf.json',gl=>bake(gl.scene,(g,mt)=>{if(!g)return;g.scale(1.3,1.3,1.3);const spots=[];for(let i=20;i<N;i+=45){const p=pts[i],t=tang[i];for(const s of[-1,1]){const lat=s*(W/2+.8),x=p.x-t.z*lat,z=p.z+t.x*lat;spots.push([x,z,heightAt(i,lat,x,z)])}}
   const im=new THREE.InstancedMesh(g,mt,spots.length),M=new THREE.Matrix4();spots.forEach((q,i)=>{M.makeTranslation(q[0],q[2],q[1]);im.setMatrixAt(i,M)});im.castShadow=true;scene.add(im)}))}
 loadModels();

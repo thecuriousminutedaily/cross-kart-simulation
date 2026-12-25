@@ -6,6 +6,21 @@ A browser cross kart racing simulator for training new race candidates, built wi
 
 ![Cross Kart Trainer](docs/realism-preview.png)
 
+## Tracks
+
+Pick a track on the start screen, or from **Track** in the panel. The circuit is the same; the ground changes. Add `?track=mud` (or `tarmac`, `gravel`, `dirt`, `sand`, `mixed`) to the link to open a track directly.
+
+| Track | What it is like |
+|---|---|
+| Mixed (default) | Every surface in one lap |
+| Tarmac | Fastest, most grip |
+| Gravel | Loose, long slides |
+| Dirt | Packed clay, between gravel and tarmac |
+| Mud | Slippery and slow |
+| Sand | Soft, drags the kart down |
+
+Best laps and the ghost are kept separately for each track.
+
 ## How to drive
 
 - **Keyboard:** W/↑ throttle · S/↓ brake (hold to reverse) · A D/← → steer · Space handbrake · Q/E gears · C camera · R reset
@@ -20,7 +35,7 @@ A browser cross kart racing simulator for training new race candidates, built wi
 | `index.html` | The whole game in one file |
 | `vendor/` | Three.js r128 and its GLTF loader, bundled so the game doesn't depend on a CDN |
 | `models/` | The cross kart (`crosskart.gltf.json`, designed in 3D Builds), the earlier kart (`kart.glb`), cones and tyre stacks |
-| `tests/` | Scripted drift tests and their results; `node tests/perf_test.js` measures draw calls, triangles and frame cost and checks the physics are unchanged |
+| `tests/` | `node tests/physics_test.js` checks launch, braking, cornering, catching a slide, a lap of every track and the barriers; the `drift` files are results from the earlier driving model; `node tests/perf_test.js` measures draw calls, triangles and frame cost and checks the physics are unchanged |
 | `blender/` | `convert_kart.py` turns the 3D Builds design into the light game model, `crosskart.glb` and a preview render. `crosskart.py` builds the previous kart |
 | `REPORT.md` | Project report: what was built, findings, test results and next steps |
 
