@@ -150,7 +150,7 @@ kbd{font:600 12px Barlow,sans-serif;border:1px solid var(--line);border-radius:3
       <h2>Cross kart trainer</h2>
       <fieldset id="trkPick"></fieldset>
       <button class="pri" id="go">Start driving</button>
-      <p>Grip changes with surface and weather, and every input is logged.</p>
+      <p>Grip changes with surface and weather, and every input is logged. Driving help eases the gas and steering so the kart does not spin; tap the handbrake in a corner to drift. Turn the help off in the panel for the raw kart.</p>
       <p class="keys"><kbd>W</kbd>/<kbd>↑</kbd> throttle · <kbd>S</kbd>/<kbd>↓</kbd> brake (hold to reverse) · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer · <kbd>Space</kbd> handbrake · <kbd>Q</kbd>/<kbd>E</kbd> shift down/up (manual) · <kbd>C</kbd> camera · <kbd>R</kbd> reset to track. Gamepad: left stick, RT, LT, A. On a phone or tablet, slide the steering pad at bottom left and hold Gas, Brake or HB. Turn the phone sideways or tap Full screen for landscape.</p>
     </div></div>
   </div>
@@ -187,6 +187,7 @@ kbd{font:600 12px Barlow,sans-serif;border:1px solid var(--line);border-radius:3
       <select id="wx"><option value="dry">Dry</option><option value="damp">Damp</option><option value="wet">Wet</option><option value="storm">Heavy rain</option></select>
       <button id="cam">Camera: chase</button>
       <select id="gbox" aria-label="Gearbox"><option value="auto">Gears: auto</option><option value="manual">Gears: manual (Q/E)</option></select>
+      <select id="help" aria-label="Driving help"><option value="on">Driving help: on</option><option value="off">Driving help: off (raw kart)</option></select>
       <button id="snd">Sound: on</button>
     </div>
     <div class="row">
@@ -437,20 +438,32 @@ const S={rpm:1900,gear:1,shiftT:0,auto:true,y:0,gx:0,gz:0,ws:0,wr:0,wf:0,beta:0,
 const TF=[0,0];
 function tyre(sf,cap,vx,vy,wR){const V=Math.max(Math.abs(wR),1.5),sx=(vx-wR)/V/sf.kp,sy=vy/V/sf.tp,s=Math.sqrt(sx*sx+sy*sy)+1e-6;
  let k=2*s/(1+s*s);if(s>1)k=sf.res+(1-sf.res)*k;k*=-cap/s;TF[0]=k*sx;TF[1]=k*sy;return TF}
-function reset(i){i=i??S.idx;const p=pts[i],t=tang[i];Object.assign(S,{x:p.x,z:p.z,psi:Math.atan2(t.x,t.z),vx:0,vy:0,r:0,st:0,idx:i,lat:0,gear:1,rpm:P.idle,ws:0,wr:0,wf:0,ax:0,ay:0,axF:0,ayF:0,hit:0,hitT:9})}
+function reset(i){i=i??S.idx;const p=pts[i],t=tang[i];Object.assign(S,{x:p.x,z:p.z,psi:Math.atan2(t.x,t.z),vx:0,vy:0,r:0,st:0,idx:i,lat:0,gear:1,rpm:P.idle,ws:0,wr:0,wf:0,ax:0,ay:0,axF:0,ayF:0,hit:0,hitT:9});HELP.k=0}
 function shift(d){const g=clamp(S.gear+d,1,6);if(g!==S.gear){S.gear=g;S.shiftT=d>0?.08:.05;if(window.onShift)onShift(d)}}
 function nearest(full){let best=1e9,bi=S.idx;const lo=full?0:-40,hi=full?N:40;
  for(let k=lo;k<hi;k++){const i=full?k:(S.idx+k+N)%N,dx=pts[i].x-S.x,dz=pts[i].z-S.z,d=dx*dx+dz*dz;if(d<best){best=d;bi=i}}
  S.idx=bi;const t=tang[bi];S.lat=(S.x-pts[bi].x)*-t.z+(S.z-pts[bi].z)*t.x;return Math.sqrt(best)}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// Driving help: keys and screen buttons are all or nothing, so nobody can feed in the gas or ease the wheel as a kart driver does.
+// With help on, the kart does that part: it holds the steering near the front tyres' best grip, and as the tail swings past the angle
+// where the rear tyres grip best it eases the gas and the turn-in. It only moves the driver's own controls; the tyre model is the same.
+// Pulling the handbrake asks for a drift, so until the kart is straight again the help lets the tail out to a bigger angle.
+const HELP={on:true,lead:.35,from:.5,gas:1,steer:2,spin:.12,drift:.4,turn:.6,rate:6,brake:.85,k:0};try{HELP.on=localStorage.getItem('ckt-help')!=='off'}catch(e){}
 function step(dt,inp){
  const d=nearest(false);if(d>30)nearest(true);
  S.surf=Math.abs(S.lat)>W/2+.3?'grass':surfAt(S.idx/N);const sf=SURF[S.surf];S.mu=sf.mu*WX[wx][S.surf];const mu=S.mu,g=9.81;
- S.st+=(inp.st-S.st)*Math.min(1,dt*7);S.thr+=(inp.thr-S.thr)*Math.min(1,dt*10);S.brk+=(inp.brk-S.brk)*Math.min(1,dt*12);S.hb=inp.hb;
+ S.st+=(inp.st-S.st)*Math.min(1,dt*(HELP.on&&S.vx>3?HELP.rate:7));S.thr+=(inp.thr-S.thr)*Math.min(1,dt*10);S.brk+=(inp.brk-S.brk)*Math.min(1,dt*12);S.hb=inp.hb;
  const v=Math.hypot(S.vx,S.vy),counter=S.st*S.r<0&&Math.abs(S.beta)>.08, // full lock allowed when counter-steering a slide
   // caster: once the kart slides, the front wheels swing towards the direction of travel by themselves, as a loosely held real wheel does
-  caster=S.vx>3?Math.sign(S.beta)*Math.max(0,Math.abs(S.beta)-.06)*P.caster:0,hand=S.st*P.maxSt/(counter?1:1+Math.abs(S.vx)/30),
-  delta=S.delta=clamp(hand*caster>0?Math.sign(hand)*Math.max(Math.abs(hand),Math.abs(caster)):hand+caster,-P.maxSt,P.maxSt);
+  caster=S.vx>3?Math.sign(S.beta)*Math.max(0,Math.abs(S.beta)-.06)*P.caster:0;
+ let hand=S.st*P.maxSt/(counter?1:1+Math.abs(S.vx)/30),gas=S.thr;
+ if(S.hb&&v>4)HELP.k=1;else if(Math.abs(S.beta)<.1||v<3)HELP.k=Math.max(0,HELP.k-dt*3);
+ if(HELP.on&&S.vx>3){const best=Math.atan(sf.tp)+HELP.drift*HELP.k,sg=Math.sign(S.beta),
+   swing=Math.max(0,Math.abs(S.beta)+Math.max(0,(S.ay/S.vx-S.r)*sg)*HELP.lead-best*HELP.from)/best; // where the tail will be in a moment, in units of the best angle
+  gas*=clamp(1-swing/HELP.gas,0,1);
+  const into=hand*S.beta<0;hand=Math.sign(hand)*Math.min(Math.abs(hand),P.L*mu*g/(v*v)+sf.tp*HELP.turn+(into?0:Math.abs(S.beta)));if(into)hand*=clamp(1-swing/HELP.steer,0,1)}
+ if(HELP.on&&!HELP.k)gas*=clamp(1-(S.ws-HELP.spin)*2,.25,1);
+ const delta=S.delta=clamp(hand*caster>0?Math.sign(hand)*Math.max(Math.abs(hand),Math.abs(caster)):hand+caster,-P.maxSt,P.maxSt);
  const u=Math.max(Math.abs(S.vx),1.5),sgn=S.vx>=0?1:-1,vyf=S.vy+P.a*S.r,vyr=S.vy-P.b*S.r;
  S.af=Math.atan2(vyf,u)-delta*sgn;S.ar=Math.atan2(vyr,u);
  // weight transfer: throttle loads the rear, braking loads the front, cornering loads the outside wheels
@@ -465,12 +478,14 @@ function step(dt,inp){
   if(S.gear<6&&(rg>P.red-900||(S.rpm>P.red-400&&rg>.6*P.red)))shift(1);
   else if(S.gear>1&&(S.gear>2||v<5)&&gRpm(w,S.gear-1)<.52*P.red)shift(-1)} // auto box: holds 2nd in slow corners like a driver would
  let Td=0;if(reverse)Td=S.vx>-4?-.45*W0*P.rw*S.brk:0;
- else if(S.shiftT<=0&&S.rpm<P.red){if(S.thr>.02)Td=S.thr*torque(S.rpm)*ratio*P.eff;if(S.wr>3)Td-=(1-S.thr)*.14*P.Tpk*(S.rpm/P.red)*ratio} // engine braking on lift-off
+ else if(S.shiftT<=0&&S.rpm<P.red){if(gas>.02)Td=gas*torque(S.rpm)*ratio*P.eff;if(S.wr>3)Td-=(1-S.thr)*.14*P.Tpk*(S.rpm/P.red)*ratio} // engine braking on lift-off
  // rear axle: both wheels turn together, each with its own load and ground speed. Solved implicitly so it stays stable at 240 Hz.
  const Jr=P.Jw+(slipClutch||S.shiftT>0?0:P.Je*ratio*ratio),capR=mu*P.rearGrip,hy=P.tr/2;let FxR=0,Fyr=0,Mz=0,dF=0;
  for(const s of[-1,1]){const cap=capR*(Nr/2-s*dY),vx=S.vx-S.r*s*hy;tyre(sf,cap,vx,vyr,S.wr*P.rw);const f=TF[0];FxR+=f;Fyr+=TF[1];Mz-=s*hy*f;
   dF+=Math.max(0,(tyre(sf,cap,vx,vyr,S.wr*P.rw+.05)[0]-f)/.05)}
- const brkR=(reverse?0:S.brk*P.Fb*.4)+(S.hb?P.Hb:0),brkF=reverse?0:S.brk*P.Fb*.6;
+ let brkR=reverse?0:S.brk*P.Fb*.4,brkF=reverse?0:S.brk*P.Fb*.6;
+ if(HELP.on&&v>2){const k=HELP.brake*mu*(1-.4*Math.min(1,Math.abs(S.st)+Math.abs(S.beta)*3));brkR=Math.min(brkR,k*.8*Nr);brkF=Math.min(brkF,k*Nf)} // stop short of locking, more so while turning
+ if(S.hb)brkR+=P.Hb;
  const spin1=(w,T,F,d,J,R,B)=>{const k=dt/(J+dt*d*R*R);w+=k*(T-F*R);const b=k*B*R;return Math.abs(w)<=b?0:w-Math.sign(w)*b};
  S.wr=spin1(S.wr,Td,FxR,dF,Jr,P.rw,brkR);
  // front axle: free-rolling, steered, brakes only
@@ -766,6 +781,8 @@ function audioTick(){const c=AU.ctx;if(!c)return;const t=c.currentTime,v=Math.hy
  const slideR=Math.abs(S.ar)+Math.abs(S.af)*.5;AU.squeal.g.gain.setTargetAtTime(S.surf==='tarmac'?Math.min(.22,Math.max(0,slideR-.09)*1.1+(S.ws>.3?.08:0)+(S.lockF||S.lockR?.12:0))*Math.min(v/8,1):0,t,.05);
  AU.crunch.g.gain.setTargetAtTime(S.surf==='tarmac'?0:Math.min(.5,v/30*(S.surf==='gravel'?.5:S.surf==='sand'?.4:.3)+S.ws*.15+slideR*.2),t,.08);AU.wind.g.gain.setTargetAtTime(Math.min(.25,v*v/7000),t,.1)}
 $('snd').onclick=()=>{initAudio();AU.on=!AU.on;if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume();$('snd').textContent=AU.on?'Sound: on':'Sound: off'};
+$('help').value=HELP.on?'on':'off';
+$('help').onchange=e=>{HELP.on=e.target.value==='on';HELP.k=0;try{localStorage.setItem('ckt-help',e.target.value)}catch(_){}e.target.blur();R.domElement.focus()};
 $('gbox').onchange=e=>{S.auto=e.target.value==='auto';$('gbox').blur()};
 // ---------- Main loop ----------
 let panelSeen=true;new IntersectionObserver(e=>{panelSeen=e[e.length-1].isIntersecting}).observe($('panel')); // skip its charts while it is off screen

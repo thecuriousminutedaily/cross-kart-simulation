@@ -90,6 +90,22 @@ Results from `node tests/physics_test.js`:
 
 **Roadside bug.** Three things stopped the kart on empty grass: the tyre stacks stood 4.5 m apart but blocked as one solid line, the grass banks were drawn too coarsely to see, and touching the line cut speed by 40% on every physics step, which held the kart there. Now the drawing and the collision use the same line, tyre walls are solid and stand on the outside of corners, a visible fence runs round the rest, and the kart slides along a barrier. In 600 test runs off the track, every stop was against a tyre wall or the fence.
 
+### 5.3 Playable on a keyboard (25 Dec)
+
+After 5.2 went live, the tar track was reported to skid too much. `tests/keyboard_test.js` drives like a person: keys are only up or down, and each decision uses what was on screen 0.24 s (average) or 0.32 s (beginner) earlier. The report was right. Holding gas and steering at 50 km/h spun the kart in about 1.3 s, and a real driver would feed both in, which keys cannot do.
+
+**Driving help** (on by default, off in the panel) does that feeding-in: it eases the gas and the turn-in as the tail swings past the tyres' best angle, limits steering to what the front tyres can use, and brakes just short of locking. It only changes the driver's controls; the tyre model is the same. Pulling the handbrake raises the allowed angle until the kart is straight again, so drifts are still there.
+
+Four laps each, spins in total and typical lap:
+
+| | Average, help off | Average, help on | Beginner, help off | Beginner, help on |
+|---|---|---|---|---|
+| Tarmac | 37 spins, 94 s | 0, 50 s | 117 spins, 134 s | 0, 62 s |
+| Dirt | 19, 92 s | 0, 62 s | 95, 157 s | 0, 67 s |
+| Mud | 12, 125 s | 0, 94 s | 56, 183 s | 0, 103 s |
+
+Handbrake drifts with help on peak at 19–35° on tarmac and 28–41° on the loose surfaces, with no spins. The beginner still runs wide onto the grass, because it enters corners too fast; the help does not brake for the driver. This is a simulated driver, not a person.
+
 ## 6. Next steps
 
 1. Test gyro steering and Enter VR on real devices using the GitHub Pages link (Android Chrome, iPhone Safari, Meta Quest browser).
