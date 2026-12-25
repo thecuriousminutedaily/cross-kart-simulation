@@ -11,11 +11,11 @@ const hook=s=>{s=swap(s,"S.surf=Math.abs(S.lat)>W/2+.3?'grass':","S.surf=window.
  s=swap(s,'const h0=gAt(S.x,S.z),hx=','if(window.__pad)S.lat=0;const h0=window.__pad?0:gAt(S.x,S.z),hx=window.__pad?0:');
  s=swap(s,',hz=gAt(S.x,S.z+.6)',',hz=window.__pad?0:gAt(S.x,S.z+.6)');
  s=swap(s,'R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05)','R.setAnimationLoop(window.__frame=()=>{const dt=window.__dt||Math.min(clock.getDelta(),.05)');
- return swap(s,'window.__S=S;','Object.assign(window,{__R:R,__scene:scene,__step:step,__P:P,__reset:reset,__N:N,__W:W,__pts:pts,__tang:tang,__curv:CURV,__barAt:barAt,__FENCE:FENCE,__SURF:SURF,__setTrack:setTrack,__TRACKS:TRACKS,__RIDE:RIDE,__camMode:m=>{camMode=m},__ready:()=>MW.front.length>0});window.__S=S;')};
+ return swap(s,'window.__S=S;','Object.assign(window,{__R:R,__scene:scene,__step:step,__P:P,__HELP:HELP,__reset:reset,__N:N,__W:W,__pts:pts,__tang:tang,__curv:CURV,__barAt:barAt,__FENCE:FENCE,__SURF:SURF,__setTrack:setTrack,__TRACKS:TRACKS,__RIDE:RIDE,__camMode:m=>{camMode=m},__ready:()=>MW.front.length>0});window.__S=S;')};
 const srv=http.createServer((q,r)=>{const u=decodeURIComponent(q.url.split('?')[0]),f=path.join(root,u==='/'?'index.html':path.normalize(u));
  if(!fs.existsSync(f)||!fs.statSync(f).isFile()){r.writeHead(404);return r.end()}
  r.writeHead(200,{'content-type':TYPES[path.extname(f)]||'application/octet-stream'});r.end(u==='/'?hook(fs.readFileSync(f,'utf8')):fs.readFileSync(f))});
-const inPage=()=>{__R.setAnimationLoop(null);const S=__S,P=__P,h=1/240,out={pad:{},laps:{},fail:[]},deg=x=>x*57.2958,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),kmh=()=>Math.hypot(S.vx,S.vy)*3.6;
+const inPage=()=>{__R.setAnimationLoop(null);__HELP.on=false;const S=__S,P=__P,h=1/240,out={pad:{},laps:{},fail:[]},deg=x=>x*57.2958,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),kmh=()=>Math.hypot(S.vx,S.vy)*3.6;
  const I=(thr,st=0,brk=0,hb=0)=>({thr,st,brk,hb}),pad=k=>{__reset(0);window.__pad=k;S.psi=0;S.auto=true},run=(t,f)=>{for(let i=0;i<t*240;i++)__step(h,typeof f==='function'?f(i*h):f)};
  // driver who feeds the throttle in: backs off when the rear spins up
  const upTo=(k,max=25)=>{let t=0,th=.4;while(kmh()<k&&t<max){th=cl(th+(S.ws>.25?-4:2)*h,.1,1);__step(h,I(th,cl(-S.r*.5-S.vy*.1,-1,1)));t+=h}return t};
