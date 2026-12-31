@@ -338,7 +338,7 @@ function freeTargets(){for(const t of[P.scene,P.gi,P.air,P.comp,P.vel,P.blur,...
 const mirrorOn=()=>Q.hi&&Q.slow<1&&FX.mirror.value>0&&movers.length>0;
 function stepMirror(){if(!mirrorOn())return;if(!CB.rt){CB.rt=new T.WebGLCubeRenderTarget(128,{format:T.RGBAFormat,type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});CB.cam=new T.CubeCamera(.3,900,CB.rt);CB.tex.value=CB.rt.texture}
  const h=movers[0].o,hide=[h,rain,...drops,...F.near?F.near.flat():[]].map(o=>[o,o.visible]),nr=U.near.value,sm=R.shadowMap.autoUpdate;for(const[o]of hide)o.visible=false;U.near.value=0;R.shadowMap.autoUpdate=false;
- CB.cam.position.copy(h.position).y+=.75;CB.cam.updateMatrixWorld();R.setRenderTarget(CB.rt,CB.face);R.render(scene,CB.cam.children[CB.face]);if(++CB.face>5){CB.face=0;if(!CB.ready)CB.ready=true}R.shadowMap.autoUpdate=sm;U.near.value=nr;for(const[o,v]of hide)o.visible=v}
+ CB.cam.position.copy(h.position).y+=.75;CB.cam.updateMatrixWorld();CB.tex.value=null;R.setRenderTarget(CB.rt,CB.face);R.render(scene,CB.cam.children[CB.face]);CB.tex.value=CB.rt.texture;/* other karts wear the same paint, which can't read the cube while it is being drawn */if(++CB.face>5){CB.face=0;if(!CB.ready)CB.ready=true}R.shadowMap.autoUpdate=sm;U.near.value=nr;for(const[o,v]of hide)o.visible=v}
 const movers=[],hA=V(0,0,0),hB=V(0,0,0),pc=V(0,0,0);let fdt=1/60,heat=0;
 // Everything the motion passes need to know about this frame and the last one.
 function motion(){const u=PU;u.camW.value.copy(cam.matrixWorld);u.view.value.copy(cam.matrixWorldInverse);hA.setFromMatrixPosition(cam.matrixWorld);const jump=P.cut||hA.distanceToSquared(pc)>16;pc.copy(hA);P.cut=false;
