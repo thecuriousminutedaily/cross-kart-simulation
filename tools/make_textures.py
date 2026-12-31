@@ -47,6 +47,8 @@ def save(name, col, h, bump, q=82):
     img = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8))
     img(col * cav[..., None]).save(f'{OUT}/{name}.webp', quality=q, method=6)
     img(nrm).save(f'{OUT}/{name}_n.webp', quality=88, method=6, use_sharp_yuv=True)
+    if name != 'grass':  # heights for parallax mapping, white = top
+        lo, hi = np.percentile(h, (.5, 99.5)); img(np.clip((blur(h, 1) - lo) / (hi - lo), 0, 1)).resize((S // 2, S // 2), Image.LANCZOS).convert('RGB').save(f'{OUT}/{name}_h.webp', quality=82, method=6)
 
 def pick(rng, n, cols, jitter=.12):
     c = np.array([rgb(k) for k in cols])[rng.integers(len(cols), size=n)]

@@ -33,6 +33,8 @@ Best laps and the ghost are kept separately for each track.
 
 ![Before and after](docs/graphics-before-after.jpg)
 
+![The racing effects off and on](docs/racing-effects.jpg)
+
 Choose the level under **Graphics** in the panel, or add `?gfx=high` or `?gfx=light` to the link. **Auto** starts on high on a computer and light on a phone, and drops to light if frames are slow. VR always uses light.
 
 | Effect | High | Light and VR |
@@ -42,11 +44,20 @@ Choose the level under **Graphics** in the panel, or add `?gfx=high` or `?gfx=li
 | Rough ground with colour and normal maps | yes | yes |
 | Instanced forest | 23,000 trees | 11,500 trees |
 | Volumetric clouds | drift with the wind | still |
-| Sun shadows | 92 m box, 4096 map | 50 m box, 2048 map |
+| Sun shadows | two cascades: 48 m (4096 map) and 260 m (2048 map), also from the far trees | 50 m box, 2048 map |
+| Live surroundings in the paint, metal flakes | yes | sky and flakes |
+| Parallax road: stones and ruts with real depth | yes | no |
+| Ripples and wheel wakes in puddles | yes | rain rings only |
+| God rays, heat haze, motion blur | yes (no blur if the system asks for reduced motion) | no |
 | Bounced light | ground colour, plus screen-space bounce and contact shade | ground colour |
 | Rain and wet road | mirrors the scene (screen-space reflections) | reflects the sky only |
-| Spray, dust and stones | yes | yes, thinner spray in VR |
+| Tyre smoke and dust | volumetric, shades itself | flat puffs |
+| Spray and stones | yes | yes, thinner spray in VR |
 | Bloom | yes | no |
+
+On slower computers **Auto** first gives up the wide shadows, live reflections, god rays and volumetric smoke, and only then drops to light. In the code, `GFX.FX` has a switch for each racing effect, and `GFX.addMover(object)` keeps another moving kart sharp in the motion blur.
+
+The racing effects follow the [Racing Game Graphics](https://augmentclaude.com/s/racing-game-graphics) and [3D Car Builder](https://augmentclaude.com/s/3d-car-builder) skills by the AugmentClaude Team (MIT). Both are in `.claude/skills/`, so Claude Code can use them in this repo. Their own code needs three.js r186, so the effects were rewritten for r128 here.
 
 ## Repo layout
 
@@ -57,7 +68,8 @@ Choose the level under **Graphics** in the panel, or add `?gfx=high` or `?gfx=li
 | `textures/` | Ground, foliage and spray textures, drawn by `tools/make_textures.py` |
 | `vendor/` | Three.js r128 and its GLTF loader, bundled so the game doesn't depend on a CDN |
 | `models/` | The cross kart (`crosskart.gltf.json`, designed in 3D Builds), the earlier kart (`kart.glb`), cones and tyre stacks |
-| `tests/` | `node tests/physics_test.js` checks launch, braking, cornering, catching a slide, a lap of every track and the barriers (driving help off); `node tests/keyboard_test.js` drives every track with on/off keys and human reaction times, with the help on and off; the `drift` files are results from the earlier driving model; `node tests/perf_test.js` measures draw calls, triangles and frame cost and checks the physics are unchanged; `node tests/graphics_test.js` checks every graphics level and weather for errors |
+| `tests/` | `node tests/physics_test.js` checks launch, braking, cornering, catching a slide, a lap of every track and the barriers (driving help off); `node tests/keyboard_test.js` drives every track with on/off keys and human reaction times, with the help on and off; the `drift` files are results from the earlier driving model; `node tests/perf_test.js` measures draw calls, triangles and frame cost and checks the physics are unchanged; `node tests/graphics_test.js` checks every graphics level and weather for errors, and that each racing effect changes the picture |
+| `.claude/skills/` | The two skills behind the racing effects, unchanged |
 | `blender/` | `convert_kart.py` turns the 3D Builds design into the light game model, `crosskart.glb` and a preview render. `crosskart.py` builds the previous kart. `scenery.py` builds the trees, grandstand and towers |
 | `REPORT.md` | Project report: what was built, findings, test results and next steps |
 

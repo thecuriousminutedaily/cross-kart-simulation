@@ -366,7 +366,7 @@ const kart=new THREE.Group();scene.add(kart);const prim=new THREE.Group();kart.a
 const dc=document.createElement('canvas');dc.width=512;dc.height=192;const dx=dc.getContext('2d');const dtex=new THREE.CanvasTexture(dc);
 const dash=new THREE.Mesh(new THREE.PlaneGeometry(.6,.225),new THREE.MeshBasicMaterial({map:dtex}));dash.position.set(0,.92,.45);dash.rotation.set(-.5,Math.PI,0);kart.add(dash);
 // particles: dust clouds, water spray and mud/stone clumps thrown from the tyres
-const DUST=GFX.particles(420,{size:.9,grow:3.4,op:.42}),SPRAY=GFX.particles(900,{size:.55,grow:4.2,op:.34,light:1.25}),CLUMP=GFX.particles(260,{size:.13,grow:0,solid:true}),{emit,updP}=GFX;
+const DUST=GFX.particles(420,{size:.9,grow:3.4,op:.42,volume:true}),SPRAY=GFX.particles(900,{size:.55,grow:4.2,op:.34,light:1.25}),CLUMP=GFX.particles(260,{size:.13,grow:0,solid:true}),{emit,updP}=GFX;
 // tyre tracks: a ring buffer of quads behind each rear wheel, laid while sliding or on loose ground
 const SK=1400,skG=new THREE.BufferGeometry(),skP=new Float32Array(SK*2*4*3),skC=new Float32Array(SK*2*4*3),skI=[];
 for(let i=0;i<SK*2;i++){const a=i*4;skI.push(a,a+1,a+2,a+1,a+3,a+2)}skG.setIndex(skI);skG.setAttribute('position',new THREE.BufferAttribute(skP,3));skG.setAttribute('color',new THREE.BufferAttribute(skC,3));
@@ -711,6 +711,8 @@ function effects(dt,sn,cs){const v=Math.hypot(S.vx,S.vy);if(v<1.5)return;const w
   const rate=loose?(S.ws*1.2+slideR*2+v/60)*(S.surf==='grass'?.4:1):(S.ws>.4||slideR>.25||S.lockR?.8:0);
   if(Math.random()<rate*dt*60*.5){const back=.4+Math.random()*.5,c=S.surf==='grass'?[.42,.4,.27]:sf.dust;
    if(loose){emit(CLUMP,x,y+.2,z,-S.vx*sn*back*.35+(Math.random()-.5)*2.5-sn*S.ws*6,1.5+Math.random()*3,-S.vx*cs*back*.35+(Math.random()-.5)*2.5-cs*S.ws*6,1.1,S.surf==='mud'?[.2,.14,.08]:c);CLUMP.v[(CLUMP.i+CLUMP.n-1)%CLUMP.n].g=y+.05}
+   }
+  if(Math.random()<rate*dt*60*(GFX.airOn()?1.3:.5)){const c=S.surf==='grass'?[.42,.4,.27]:sf.dust;
    if(!loose||(S.surf!=='mud'&&S.surf!=='grass'&&wet<.5)||(S.surf==='grass'&&wet<.3))emit(DUST,x,y+.4,z,(Math.random()-.5)*1.5-sn*v*.15,.6+Math.random(),(Math.random()-.5)*1.5-cs*v*.15,2.2,loose?c.map(k=>k*1.1):[.75,.75,.75])}}}
 // ---------- Start lights ----------
 const CD={on:false,t:0,lit:0,hold:0};
@@ -755,7 +757,7 @@ function adaptRes(ms){if(AQ.done||R.xr.isPresenting||document.hidden||ms>250)ret
  AQ.prev=0;if(avg>20.5&&GFX.slower()){AQ.skip=90;return} // drop the post effects before dropping pixels
   if(avg>20.5&&pr>.75){AQ.pr=pr;AQ.prev=avg;set(Math.max(.75,pr*.82))}}
 const BODY={p:0,vp:0,q:0,vq:0,h:0,vh:0};
-reset(0);applyWeather();GFX.setMode(gfxMode);
+GFX.addMover(kart);reset(0);applyWeather();GFX.setMode(gfxMode);
 let lastT=0;
 R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);const now=performance.now();if(started)adaptRes(now-lastT);lastT=now;let inp=started||CD.on?readInput():{thr:0,brk:0,st:0,hb:0};if(CD.on){inp={thr:inp.thr,brk:0,st:0,hb:0};countdown(dt)}
  acc+=dt;const h=1/240;while(acc>=h){const prev=S.idx;step(h,inp);if(CD.on){S.vx=S.vy=S.r=0;S.ws=0}if(started){T.t+=h;timing(prev)}acc-=h}
@@ -773,7 +775,7 @@ R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);const now=perfor
  const ws=kart.userData.wheels,sa=S.delta;ws[0].rotation.y=ws[1].rotation.y=sa;
  if(MW.front.length){spin+=S.wf*dt;spinR+=S.wr*dt;for(const w of MW.front){w.rotation.set(spin,sa,0,'YXZ')}for(const w of MW.back)w.rotation.set(spinR,0,0)}
  GFX.frame(dt,S.x,S.y,S.z,S.gx,S.gz,SURF[S.surf].dust);
- effects(dt,snK,csK);updP(DUST,dt,1.6,0);updP(SPRAY,dt,1.9,1.6);updP(CLUMP,dt,.4,9.81);
+ GFX.drive(dt,S.x,S.y,S.z,snK,csK,v,started||CD.on?.35+.65*S.thr:.25);effects(dt,snK,csK);updP(DUST,dt,1.6,0);updP(SPRAY,dt,1.9,1.6);updP(CLUMP,dt,.4,9.81);
  audioTick();
  placeCam(dt);if(MW.head)MW.head.visible=camMode!==1&&!R.xr.isPresenting;updateLOD();GFX.look(eye);GFX.render();
  placeGhost();uiT+=dt;frame++;if(uiT>.1){uiT=0;const del=deltaBest();trainUI(del,kmh);
