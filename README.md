@@ -29,15 +29,36 @@ Best laps and the ghost are kept separately for each track.
 - **Phone or tablet:** turn it sideways (or tap Full screen), slide the steering pad at bottom left and hold Gas, Brake or HB. For tilt steering, open the panel, turn on **Gyro steering**, hold the phone like a wheel and tap **Recenter**.
 - **VR:** open the link in a Meta Quest browser and tap **Enter VR**.
 
+## Graphics
+
+![Before and after](docs/graphics-before-after.jpg)
+
+Choose the level under **Graphics** in the panel, or add `?gfx=high` or `?gfx=light` to the link. **Auto** starts on high on a computer and light on a phone, and drops to light if frames are slow. VR always uses light.
+
+| Effect | High | Light and VR |
+|---|---|---|
+| Blender models: trees, grandstand, marshal towers | yes | yes |
+| Paint with clear coat, carbon weave, rubber, metal | yes | yes |
+| Rough ground with colour and normal maps | yes | yes |
+| Instanced forest | 23,000 trees | 11,500 trees |
+| Volumetric clouds | drift with the wind | still |
+| Sun shadows | 92 m box, 4096 map | 50 m box, 2048 map |
+| Bounced light | ground colour, plus screen-space bounce and contact shade | ground colour |
+| Rain and wet road | mirrors the scene (screen-space reflections) | reflects the sky only |
+| Spray, dust and stones | yes | yes, thinner spray in VR |
+| Bloom | yes | no |
+
 ## Repo layout
 
 | Path | What it is |
 |---|---|
-| `index.html` | The whole game in one file |
+| `index.html` | The game: track, physics, controls, telemetry |
+| `gfx.js` | The graphics: sky, materials, forest, particles, post effects |
+| `textures/` | Ground, foliage and spray textures, drawn by `tools/make_textures.py` |
 | `vendor/` | Three.js r128 and its GLTF loader, bundled so the game doesn't depend on a CDN |
 | `models/` | The cross kart (`crosskart.gltf.json`, designed in 3D Builds), the earlier kart (`kart.glb`), cones and tyre stacks |
-| `tests/` | `node tests/physics_test.js` checks launch, braking, cornering, catching a slide, a lap of every track and the barriers (driving help off); `node tests/keyboard_test.js` drives every track with on/off keys and human reaction times, with the help on and off; the `drift` files are results from the earlier driving model; `node tests/perf_test.js` measures draw calls, triangles and frame cost and checks the physics are unchanged |
-| `blender/` | `convert_kart.py` turns the 3D Builds design into the light game model, `crosskart.glb` and a preview render. `crosskart.py` builds the previous kart |
+| `tests/` | `node tests/physics_test.js` checks launch, braking, cornering, catching a slide, a lap of every track and the barriers (driving help off); `node tests/keyboard_test.js` drives every track with on/off keys and human reaction times, with the help on and off; the `drift` files are results from the earlier driving model; `node tests/perf_test.js` measures draw calls, triangles and frame cost and checks the physics are unchanged; `node tests/graphics_test.js` checks every graphics level and weather for errors |
+| `blender/` | `convert_kart.py` turns the 3D Builds design into the light game model, `crosskart.glb` and a preview render. `crosskart.py` builds the previous kart. `scenery.py` builds the trees, grandstand and towers |
 | `REPORT.md` | Project report: what was built, findings, test results and next steps |
 
 Hosted with GitHub Pages from the `main` branch.

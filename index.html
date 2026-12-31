@@ -10,6 +10,7 @@
 <link rel="preload" href="models/crosskart.gltf.json" as="fetch" crossorigin>
 <link rel="preload" href="models/debris-tire.gltf.json" as="fetch" crossorigin>
 <link rel="preload" href="models/cone.gltf.json" as="fetch" crossorigin>
+<link rel="preload" href="models/scenery.glb" as="fetch" crossorigin>
 <style>
 /*
 VOICE: a pit-wall timing screen, terse and exact, for coaches and students.
@@ -188,6 +189,7 @@ kbd{font:600 12px Barlow,sans-serif;border:1px solid var(--line);border-radius:3
       <button id="cam">Camera: chase</button>
       <select id="gbox" aria-label="Gearbox"><option value="auto">Gears: auto</option><option value="manual">Gears: manual (Q/E)</option></select>
       <select id="help" aria-label="Driving help"><option value="on">Driving help: on</option><option value="off">Driving help: off (raw kart)</option></select>
+      <select id="gfxq" aria-label="Graphics"><option value="auto">Graphics: auto</option><option value="high">Graphics: high</option><option value="light">Graphics: light (faster)</option></select>
       <button id="snd">Sound: on</button>
     </div>
     <div class="row">
@@ -215,6 +217,7 @@ kbd{font:600 12px Barlow,sans-serif;border:1px solid var(--line);border-radius:3
 <div id="rep" role="dialog" aria-modal="true" aria-labelledby="repT"><div class="box" id="repBox"></div></div>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/GLTFLoader.js"></script>
+<script src="gfx.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -248,48 +251,16 @@ const view=$('view');
 const R=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});R.setPixelRatio(Math.min(devicePixelRatio,1.75));R.xr.enabled=true;R.xr.setReferenceSpaceType('local');
 R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;view.prepend(R.domElement);
-const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0xc9d8e6,.0042);
+const scene=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(68,1,.05,1500);
 const rig=new THREE.Group();rig.add(cam);scene.add(rig);
-const hemi=new THREE.HemisphereLight(0xcfe3ff,0x5a4a32,.55);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xfff1dc,2.4);sun.castShadow=true;
-Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:1,far:320});sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;scene.add(sun);scene.add(sun.target);
-const SUNDIR=new THREE.Vector3(.45,.62,.35).normalize();
-// --- sky dome: gradient + sun glow; also baked into an environment map for reflections
-const skyU={top:{value:new THREE.Color(0x3f78c4)},hor:{value:new THREE.Color(0xd6e3ee)},sun:{value:SUNDIR},haze:{value:0}};
-const sky=new THREE.Mesh(new THREE.SphereGeometry(1200,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:skyU,
- vertexShader:'varying vec3 vd;void main(){vd=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:'uniform vec3 top,hor,sun;uniform float haze;varying vec3 vd;void main(){float h=max(vd.y,0.);vec3 c=mix(hor,top,pow(h,.55));c=mix(c,hor,haze*.8);float s=max(dot(vd,sun),0.);c+=vec3(1.,.9,.7)*(pow(s,600.)*4.+pow(s,12.)*.25*(1.-haze));if(vd.y<0.)c=mix(hor,vec3(.35,.33,.3),min(-vd.y*4.,1.));gl_FragColor=vec4(c,1.);}'}));
-sky.renderOrder=1;scene.add(sky); // drawn after the solid scenery, so hidden sky pixels are never shaded
-const pmrem=new THREE.PMREMGenerator(R);let envRT=null;function bakeEnv(){const es=new THREE.Scene(),old=envRT;es.add(sky.clone());envRT=pmrem.fromScene(es,.02);scene.environment=envRT.texture;if(old)old.dispose()}bakeEnv();
-// --- procedural textures (drawn once; tile seamlessly)
-const TEX={};
+const hemi=new THREE.HemisphereLight(0xffffff,0x000000,.3);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffffff,3);sun.castShadow=true;scene.add(sun);scene.add(sun.target);
+const SUNDIR=new THREE.Vector3(.5,.44,.34).normalize();
+const GFX=makeGFX({R,scene,cam,rig,sun,hemi,SUNDIR}),MAT=GFX.MAT; // sky, materials, forest, particles and post effects: gfx.js
 function canvasTex(size,draw,rep){const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');draw(x,size);
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy());t.encoding=THREE.sRGBEncoding;if(rep)t.repeat.set(rep[0],rep[1]);return t}
-function normalFrom(tex,strength){const c=tex.image,s=c.width,src=c.getContext('2d').getImageData(0,0,s,s).data,o=document.createElement('canvas');o.width=o.height=s;
- const ox=o.getContext('2d'),img=ox.createImageData(s,s),out=img.data,k=strength/255;
- for(let y=0;y<s;y++){const row=y*s,up=((y+s-1)%s)*s,dn=((y+1)%s)*s;
-  for(let x=0;x<s;x++){const dx=(src[(row+(x+1)%s)*4+1]-src[(row+(x+s-1)%s)*4+1])*k,dy=(src[(dn+x)*4+1]-src[(up+x)*4+1])*k,l=Math.sqrt(dx*dx+dy*dy+1),i=(row+x)*4;
-   out[i]=(-dx/l*.5+.5)*255;out[i+1]=(-dy/l*.5+.5)*255;out[i+2]=(1/l*.5+.5)*255;out[i+3]=255}}
- ox.putImageData(img,0,0);const t=new THREE.CanvasTexture(o);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.copy(tex.repeat);t.anisotropy=tex.anisotropy;return t}
 const rnd=(a,b)=>a+Math.random()*(b-a);
-function speckle(x,s,base,n,cols,rmin,rmax){x.fillStyle=base;x.fillRect(0,0,s,s);for(let i=0;i<n;i++){x.fillStyle=cols[(Math.random()*cols.length)|0];const r=rnd(rmin,rmax),px=Math.random()*s,py=Math.random()*s;
- for(const ox of[0,-s,s])for(const oy of[0,-s,s]){x.beginPath();x.ellipse(px+ox,py+oy,r,r*rnd(.6,1),Math.random()*3,0,7);x.fill()}}}
-TEX.tarmac=canvasTex(512,(x,s)=>{speckle(x,s,'#3b3c3e',9000,['#323335','#434446','#48494b','#36373a','#4e4f52'],.5,1.5);x.globalAlpha=.08;for(let i=0;i<14;i++){x.fillStyle=Math.random()<.5?'#000':'#777';x.beginPath();x.ellipse(rnd(0,s),rnd(0,s),rnd(30,90),rnd(20,60),rnd(0,3),0,7);x.fill()}x.globalAlpha=1},[1,1]);
-TEX.gravel=canvasTex(512,(x,s)=>{speckle(x,s,'#8a7558',2600,['#a08a6a','#6f5d45','#b9a585','#7d6a52','#5d4e3b','#c8b697'],1.2,4.2)},[1,1]);
-TEX.mud=canvasTex(512,(x,s)=>{speckle(x,s,'#4a3423',500,['#3b2919','#5b4129','#2e2015','#634a31'],6,26);x.globalAlpha=.35;for(let i=0;i<40;i++){x.strokeStyle='#22170e';x.lineWidth=rnd(2,6);x.beginPath();const y=rnd(0,s);x.moveTo(0,y);x.bezierCurveTo(s*.3,y+rnd(-30,30),s*.6,y+rnd(-30,30),s,y);x.stroke()}x.globalAlpha=1},[1,1]);
-TEX.dirt=canvasTex(512,(x,s)=>{speckle(x,s,'#7a5033',3200,['#875b3b','#6b452b','#8f6442','#744a2e','#5f3c25'],.8,3);x.globalAlpha=.16;for(let i=0;i<26;i++){x.fillStyle=Math.random()<.5?'#4a2d1a':'#a47a54';x.beginPath();x.ellipse(rnd(0,s),rnd(0,s),rnd(30,110),rnd(6,20),0,0,7);x.fill()}x.globalAlpha=1},[1,1]);
-TEX.sand=canvasTex(512,(x,s)=>{speckle(x,s,'#a8895a',7000,['#b5966a','#97794d','#bfa275','#a08153'],.5,1.6);x.globalAlpha=.22;for(let i=0;i<46;i++){x.strokeStyle=i%2?'#7f6540':'#c9ad7e';x.lineWidth=rnd(2,5);const y=i/46*s;x.beginPath();x.moveTo(0,y);x.bezierCurveTo(s*.3,y+10,s*.7,y-10,s,y);x.stroke()}x.globalAlpha=1},[1,1]);
-TEX.grass=canvasTex(512,(x,s)=>{x.fillStyle='#4d6b2f';x.fillRect(0,0,s,s);for(let i=0;i<16000;i++){x.strokeStyle=['#5f7d38','#3f5a25','#6b8a40','#557336','#7a8f45'][(Math.random()*5)|0];x.lineWidth=1;const px=Math.random()*s,py=Math.random()*s;x.beginPath();x.moveTo(px,py);x.lineTo(px+rnd(-2,2),py-rnd(3,8));x.stroke()}
- x.globalAlpha=.12;for(let i=0;i<30;i++){x.fillStyle=Math.random()<.5?'#2d3f18':'#8a8f50';x.beginPath();x.ellipse(rnd(0,s),rnd(0,s),rnd(20,70),rnd(20,70),0,0,7);x.fill()}x.globalAlpha=1},[1,1]);
-const NRM={tarmac:normalFrom(TEX.tarmac,2.2),gravel:normalFrom(TEX.gravel,5),mud:normalFrom(TEX.mud,3),dirt:normalFrom(TEX.dirt,3.5),sand:normalFrom(TEX.sand,2.5),grass:normalFrom(TEX.grass,2.5)};
-const MAT={tarmac:new THREE.MeshStandardMaterial({map:TEX.tarmac,normalMap:NRM.tarmac,roughness:.9,metalness:0}),
- gravel:new THREE.MeshStandardMaterial({map:TEX.gravel,normalMap:NRM.gravel,roughness:1,metalness:0}),
- mud:new THREE.MeshStandardMaterial({map:TEX.mud,normalMap:NRM.mud,roughness:.55,metalness:0}),
- dirt:new THREE.MeshStandardMaterial({map:TEX.dirt,normalMap:NRM.dirt,roughness:.95,metalness:0}),
- sand:new THREE.MeshStandardMaterial({map:TEX.sand,normalMap:NRM.sand,roughness:1,metalness:0}),
- grass:new THREE.MeshStandardMaterial({map:TEX.grass,normalMap:NRM.grass,roughness:.95,metalness:0})};
-for(const k of RIDE)Object.assign(MAT[k],{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
 // --- elevation: gentle crests and dips along the lap, rolling hills away from it, low grass banks on corners
 const ELE=new Float32Array(N);for(let i=0;i<N;i++){const t=i/N*Math.PI*2;ELE[i]=2.6*Math.sin(t*2+.4)+1.4*Math.sin(t*3+1.9)+.8*Math.sin(t*5)}
 {const e0=ELE[0];for(let i=0;i<N;i++)ELE[i]-=e0} // start line at 0
@@ -318,12 +289,12 @@ const trueLat=(x,z)=>{let b=1e18;for(let i=0;i<N;i++){const d=(pts[i].x-x)**2+(p
  for(let v=0;v<p.count;v++){const x=p.getX(v)+40,z=p.getZ(v)+40;p.setX(v,x);p.setZ(v,z);const[i,l,al]=nearestIdx(x,z);p.setY(v,heightAt(i,l,x,z,al)-(Math.abs(l)<W/2+11?.7:0));uv.setXY(v,x/7,z/7)}
  g.computeVertexNormals();const m=new THREE.Mesh(g,MAT.grass);m.receiveShadow=true;scene.add(m)}
 // --- verge: the grass beside the track on a fine grid. The terrain's 7 m cells are too coarse to show the banks the kart drives over.
-for(const s of[-1,1]){const L=[-.3,.9,1.8,2.7,3.6,4.6,6,8,10.5,13.5,17,17.2],pos=[],uv=[],ix=[],M=L.length,st=2;
- for(let i=0;i<=N;i+=st){const k=i%N;L.forEach((l,j)=>{const[x,z]=offPt(k,s*(W/2+l)),[ii,ll,al]=nearestIdx(x,z,k);pos.push(x,heightAt(ii,ll,x,z,al)-(j===M-1?1.5:j?0:.08),z);uv.push(x/7,z/7)})}
+for(const s of[-1,1]){const L=[-.3,.9,1.8,2.7,3.6,4.6,6,8,10.5,13.5,17,17.2],pos=[],uv=[],ix=[],edge=[],M=L.length,st=2;
+ for(let i=0;i<=N;i+=st){const k=i%N;L.forEach((l,j)=>{const[x,z]=offPt(k,s*(W/2+l)),[ii,ll,al]=nearestIdx(x,z,k);pos.push(x,heightAt(ii,ll,x,z,al)-(j===M-1?1.5:j?0:.08),z);uv.push(x/7,z/7);edge.push(Math.max(0,1-l/2.7))})}
  for(let i=0;i<N/st;i++)for(let j=0;j<M-1;j++){const a=i*M+j,b=a+M;s>0?ix.push(a,b,a+1,b,b+1,a+1):ix.push(a,a+1,b,b,a+1,b+1)}
  // wind every triangle to face up, also where the inside of a tight corner folds over itself
  for(let t=0;t<ix.length;t+=3){const[a,b,c]=[ix[t]*3,ix[t+1]*3,ix[t+2]*3];if((pos[b+2]-pos[a+2])*(pos[c]-pos[a])-(pos[b]-pos[a])*(pos[c+2]-pos[a+2])<0){const q=ix[t+1];ix[t+1]=ix[t+2];ix[t+2]=q}}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('edge',new THREE.Float32BufferAttribute(edge,1));g.setIndex(ix);g.computeVertexNormals();
  const m=new THREE.Mesh(g,MAT.grass);m.receiveShadow=true;scene.add(m)}
 // --- track surface: one mesh, a material group per surface; u runs along the lap, v across
 let layTrackSurface;
@@ -334,7 +305,6 @@ let layTrackSurface;
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(idx);g.computeVertexNormals();
  layTrackSurface=()=>{g.clearGroups();let a=0;for(let i=1;i<=N;i++)if(i===N||surfAt(i/N)!==surfAt(a/N)){g.addGroup(a*lanes*6,(i-a)*lanes*6,RIDE.indexOf(surfAt(a/N)));a=i}};layTrackSurface();
  const m=new THREE.Mesh(g,RIDE.map(k=>MAT[k]));m.receiveShadow=true;scene.add(m)}
-for(const k of RIDE)TEX[k].repeat.set(1.2,1),NRM[k].repeat.set(1.2,1);
 // Three.js never culls an InstancedMesh, so one mesh for the whole lap is drawn in full, twice (view and shadow map).
 // Split it into square cells that share the geometry but have their own bounds, so only cells in view are drawn.
 // With `far`, cells further than `dist` from the camera use that cheaper mesh instead.
@@ -363,8 +333,8 @@ let layKerbs;{const kg=new THREE.BoxGeometry(1,.09,1),km=new THREE.MeshStandardM
    Q.setFromAxisAngle(UP,Math.atan2(t.x,t.z));M4.compose(V3.set(x,heightAt(i,lat,x,z)+.06,z),Q,SC3.set(.9,1,1.9));im.setMatrixAt(n,M4);im.setColorAt(n++,(i>>1)%2?red:wht)}
   im.count=n;im.visible=n>0;im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true};layKerbs()}
 {const postG=new THREE.CylinderGeometry(.05,.05,2.4,6),postM=new THREE.MeshStandardMaterial({color:0x8d8f92,metalness:.6,roughness:.4}),step=8,posts=new THREE.InstancedMesh(postG,postM,Math.ceil(N/step)*2);let n=0;
- const net=canvasTex(128,(x,s)=>{x.clearRect(0,0,s,s);x.strokeStyle='rgba(230,235,240,.9)';x.lineWidth=2;for(let i=0;i<=s;i+=16){x.beginPath();x.moveTo(i,0);x.lineTo(i+s/2,s);x.stroke();x.beginPath();x.moveTo(i,0);x.lineTo(i-s/2,s);x.stroke()}});
- net.repeat.set(1,1);const nm=new THREE.MeshStandardMaterial({map:net,transparent:true,alphaTest:.3,side:THREE.DoubleSide,roughness:.6});
+ const net=canvasTex(256,(x,s)=>{x.fillStyle='#000';x.fillRect(0,0,s,s);x.strokeStyle='#fff';x.lineWidth=2.2;for(let i=-s;i<=2*s;i+=16){x.beginPath();x.moveTo(i,0);x.lineTo(i+s/2,s);x.stroke();x.beginPath();x.moveTo(i,0);x.lineTo(i-s/2,s);x.stroke()}x.lineWidth=5;x.beginPath();x.moveTo(0,3);x.lineTo(s,3);x.stroke()});
+ const nm=new THREE.MeshStandardMaterial({color:0x8f979c,alphaMap:net,transparent:true,depthWrite:false,side:THREE.DoubleSide,roughness:.45,metalness:.6});
  for(const s of[-1,1]){const pos=[],uv=[],ix=[];let d=0;for(let i=0;i<=N;i+=2){const k=i%N,p=pts[k],t=tang[k],lat=s*FENCE,x=p.x-t.z*lat,z=p.z+t.x*lat,y=heightAt(k,lat,x,z);if(i)d+=4.0*.47;pos.push(x,y,z,x,y+2.3,z);uv.push(d/4,0,d/4,1)}
   const ok=i=>trueLat(pos[i*6],pos[i*6+2])>FENCE-.3;for(let i=0;i<pos.length/6-1;i++){if(!ok(i)&&!ok(i+1))continue;const a=i*2;ix.push(a,a+2,a+1,a+2,a+3,a+1)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();scene.add(new THREE.Mesh(g,nm))}
@@ -376,22 +346,10 @@ const lights=[];{const g=new THREE.Group(),y0=ELE[0],tm=new THREE.MeshStandardMa
  for(let i=0;i<5;i++){const l=new THREE.Mesh(new THREE.CircleGeometry(.22,20),new THREE.MeshBasicMaterial({color:0x330606}));l.position.set((i-2)*.66,4.55,-.24);l.rotation.y=Math.PI;g.add(l);lights.push(l)}
  g.position.set(pts[0].x,y0,pts[0].z);g.rotation.y=a0;scene.add(g);
  const sl=new THREE.Mesh(new THREE.PlaneGeometry(W,.6),new THREE.MeshStandardMaterial({color:0xf4f4f4,roughness:.7,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));sl.rotation.set(-Math.PI/2,0,a0);sl.position.set(pts[0].x,y0+.07,pts[0].z);scene.add(sl)}
-{const trunkG=new THREE.CylinderGeometry(.18,.28,2.6,7);trunkG.translate(0,1.3,0);const crownG=new THREE.BufferGeometry();
- {const parts=[[2.6,3.4,2.2],[2.0,3.0,3.9],[1.3,2.6,5.4]].map(([r,h,y])=>{const c=new THREE.ConeGeometry(r,h,9);c.translate(0,y,0);return c});
-  const pos=[],nor=[];for(const c of parts){const n=c.toNonIndexed();pos.push(...n.attributes.position.array);nor.push(...n.attributes.normal.array)}
-  crownG.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));crownG.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3))}
- const NT=420,tr=new THREE.InstancedMesh(trunkG,new THREE.MeshStandardMaterial({color:0x4a3626,roughness:.95}),NT),cr=new THREE.InstancedMesh(crownG,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9}),NT);let k=0;const col=new THREE.Color();
- for(let a=0;a<6000&&k<NT;a++){const x=rnd(-420,500),z=rnd(-440,480),[i,l]=nearestIdx(x,z);if(Math.abs(l)<W/2+16)continue;const y=heightAt(i,l,x,z)-.2,sc=rnd(.75,1.5);
-  Q.setFromAxisAngle(UP,rnd(0,6.3));M4.compose(V3.set(x,y,z),Q,SC3.set(sc,sc*rnd(.9,1.25),sc));tr.setMatrixAt(k,M4);cr.setMatrixAt(k,M4);cr.setColorAt(k,col.setHSL(rnd(.24,.33),rnd(.35,.55),rnd(.14,.24)));k++}
- tr.count=cr.count=k;cr.castShadow=tr.castShadow=true;addCells(tr,250);addCells(cr,250);
- const rg=new THREE.DodecahedronGeometry(.5,0),rk=new THREE.InstancedMesh(rg,new THREE.MeshStandardMaterial({color:0x8a8174,roughness:.95}),160);let r=0;
+{const rg=new THREE.DodecahedronGeometry(.5,0),rk=new THREE.InstancedMesh(rg,new THREE.MeshStandardMaterial({color:0x8a8174,roughness:.95}),160);let r=0;
  for(let a=0;a<2000&&r<160;a++){const i=(Math.random()*N)|0;const s=Math.random()<.5?-1:1,lat=s*rnd(FENCE+1,FENCE+6),[x,z]=offPt(i,lat),sc=rnd(.3,1.1);if(trueLat(x,z)<FENCE+.8)continue;
   Q.setFromEuler(new THREE.Euler(rnd(0,3),rnd(0,3),0));M4.compose(V3.set(x,heightAt(i,lat,x,z)+.1,z),Q,SC3.set(sc,sc*.6,sc));rk.setMatrixAt(r++,M4)}rk.count=r;rk.castShadow=true;scene.add(rk)}
-// --- weather look: wet = darker, glossier surfaces, hazier sky
-function applyWeather(){const wet={dry:0,damp:.35,wet:.7,storm:1}[wx];
- MAT.tarmac.roughness=.9-.55*wet;MAT.tarmac.color.setScalar(1-.35*wet);MAT.gravel.roughness=1-.35*wet;MAT.gravel.color.setScalar(1-.3*wet);MAT.mud.roughness=.55-.35*wet;MAT.dirt.roughness=.95-.45*wet;MAT.dirt.color.setScalar(1-.35*wet);MAT.sand.color.setScalar(1-.3*wet);MAT.mud.color.setScalar(1-.25*wet);MAT.grass.color.setScalar(1-.2*wet);
- skyU.top.value.setHex([0x3f78c4,0x6f8aa6,0x76818c,0x5d666e][wet<.2?0:wet<.5?1:wet<.9?2:3]);skyU.hor.value.setHex(wet<.2?0xd6e3ee:wet<.9?0xb9c3cb:0x9aa3aa);skyU.haze.value=wet;
- scene.fog.color.copy(skyU.hor.value);scene.fog.density=.0042+wet*.006;sun.intensity=2.4-1.5*wet;hemi.intensity=.55+.25*wet;bakeEnv();if(window.__rain)__rain.visible=wet>.6}
+function applyWeather(){GFX.setWeather({dry:0,damp:.35,wet:.7,storm:1}[wx])}
 // ---------- Kart model ----------
 const kart=new THREE.Group();scene.add(kart);const prim=new THREE.Group();kart.add(prim);
 {const mat=c=>new THREE.MeshLambertMaterial({color:c});
@@ -407,17 +365,8 @@ const kart=new THREE.Group();scene.add(kart);const prim=new THREE.Group();kart.a
 // in-kart dash panel (visible in cockpit view and VR)
 const dc=document.createElement('canvas');dc.width=512;dc.height=192;const dx=dc.getContext('2d');const dtex=new THREE.CanvasTexture(dc);
 const dash=new THREE.Mesh(new THREE.PlaneGeometry(.6,.225),new THREE.MeshBasicMaterial({map:dtex}));dash.position.set(0,.92,.45);dash.rotation.set(-.5,Math.PI,0);kart.add(dash);
-// particles: soft dust clouds and mud/stone clumps thrown from the rear tyres, plus rain
-const softTex=canvasTex(64,(x,s)=>{const g=x.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.4,'rgba(255,255,255,.5)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,s,s)});
-function pSys(n,size,op,blend){const g=new THREE.BufferGeometry(),pos=new Float32Array(n*3),col=new Float32Array(n*3),v=[];for(let i=0;i<n;i++){pos[i*3+1]=-999;v.push({x:0,y:0,z:0,vx:0,vy:0,vz:0,l:0,d:1})}
- g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));
- const m=new THREE.Points(g,new THREE.PointsMaterial({size,map:softTex,vertexColors:true,transparent:true,opacity:op,depthWrite:false,sizeAttenuation:true}));m.frustumCulled=false;scene.add(m);return{m,g,pos,col,v,n,i:0}}
-const DUST=pSys(260,2.2,.32),CLUMP=pSys(260,.22,.95);
-function emit(P,x,y,z,vx,vy,vz,life,c){const q=P.v[P.i];Object.assign(q,{x,y,z,vx,vy,vz,l:life,d:life});P.col.set(c,P.i*3);P.i=(P.i+1)%P.n}
-function updP(P,dt,drag,grav){let live=false;for(let i=0;i<P.n;i++){const q=P.v[i];if(q.l<=0)continue;live=true;q.l-=dt;q.vy-=grav*dt;const k=Math.max(0,1-drag*dt);q.vx*=k;q.vz*=k;q.vy*=grav?1:k;q.x+=q.vx*dt;q.y+=q.vy*dt;q.z+=q.vz*dt;
-  if(grav&&q.y<q.g){q.y=q.g;q.vx*=.3;q.vz*=.3;q.vy=0}P.pos[i*3]=q.x;P.pos[i*3+1]=q.l>0?q.y:-999;P.pos[i*3+2]=q.z}P.m.visible=live;if(!live)return;P.g.attributes.position.needsUpdate=true;P.g.attributes.color.needsUpdate=true}
-const RN=1500,rainG=new THREE.BufferGeometry(),rainP=new Float32Array(RN*6);for(let i=0;i<RN;i++){const x=rnd(-25,25),y=rnd(0,22),z=rnd(-25,25);rainP.set([x,y,z,x+.03,y-.55,z+.05],i*6)}
-rainG.setAttribute('position',new THREE.BufferAttribute(rainP,3));const rain=new THREE.LineSegments(rainG,new THREE.LineBasicMaterial({color:0xaab8c6,transparent:true,opacity:.45}));rain.visible=false;rain.frustumCulled=false;scene.add(rain);window.__rain=rain;
+// particles: dust clouds, water spray and mud/stone clumps thrown from the tyres
+const DUST=GFX.particles(420,{size:.9,grow:3.4,op:.42}),SPRAY=GFX.particles(900,{size:.55,grow:4.2,op:.34,light:1.25}),CLUMP=GFX.particles(260,{size:.13,grow:0,solid:true}),{emit,updP}=GFX;
 // tyre tracks: a ring buffer of quads behind each rear wheel, laid while sliding or on loose ground
 const SK=1400,skG=new THREE.BufferGeometry(),skP=new Float32Array(SK*2*4*3),skC=new Float32Array(SK*2*4*3),skI=[];
 for(let i=0;i<SK*2;i++){const a=i*4;skI.push(a,a+1,a+2,a+1,a+3,a+2)}skG.setIndex(skI);skG.setAttribute('position',new THREE.BufferAttribute(skP,3));skG.setAttribute('color',new THREE.BufferAttribute(skC,3));
@@ -750,18 +699,23 @@ $('repBtn').onclick=()=>{const r=buildReport();$('repBox').innerHTML=r.html;$('r
 $('rep').addEventListener('click',e=>{if(e.target.id==='rep')$('rep').classList.remove('open')});
 // ---------- Effects: roost, smoke, tyre tracks ----------
 const TRK={tarmac:[.05,.05,.05],gravel:[.33,.27,.2],mud:[.16,.11,.06],dirt:[.27,.17,.1],sand:[.6,.49,.32],grass:[.22,.26,.13]};
+// Water thrown up by one kart: each wheel lifts a plume that grows and hangs in the air behind it.
+function spray(dt,x,y,z,sn,cs,vx,wet,c){const v=Math.abs(vx),k=wet*Math.min(1,(v-3)/15);if(k<=0)return;
+ for(const[a,b,w]of[[-.75,.74,1],[-.75,-.74,1],[1.0,.7,.45],[1.0,-.7,.45]])if(Math.random()<k*w*dt*60*(R.xr.isPresenting?.35:.9)){const px=x+a*sn+b*cs,pz=z+a*cs-b*sn,o=(Math.random()-.5)*2.2+b*1.3,f=vx*(.18+Math.random()*.3);
+  emit(SPRAY,px,y+.15+Math.random()*.2,pz,sn*f+cs*o,1.4+Math.random()*(1+v*.09),cs*f-sn*o,.9+Math.random()*.7,c,.35+v*.012,.16+.26*k)}}
 function effects(dt,sn,cs){const v=Math.hypot(S.vx,S.vy);if(v<1.5)return;const wet={dry:0,damp:.35,wet:.7,storm:1}[wx],sf=SURF[S.surf],loose=S.surf!=='tarmac';
+ if(wet>.3)spray(dt,S.x,S.y,S.z,sn,cs,S.vx,wet,loose?sf.dust.map(k=>k*.5+.35):[.86,.89,.92]);
  const slideR=Math.abs(S.ar),hard=slideR>.12||S.ws>.25||S.lockR;
  for(const side of[1,-1]){const ox=-.85*sn+side*.72*cs,oz=-.85*cs-side*.72*sn,x=S.x+ox,z=S.z+oz,y=S.y+S.gx*ox+S.gz*oz;
   if(loose||hard)layTrack(side>0?0:1,x,y+.03,z,sn,cs,TRK[S.surf].map(c=>loose&&!hard?c*1.15:c*.8),.26);
   const rate=loose?(S.ws*1.2+slideR*2+v/60)*(S.surf==='grass'?.4:1):(S.ws>.4||slideR>.25||S.lockR?.8:0);
-  if(Math.random()<rate*dt*60*.5){const back=.4+Math.random()*.5,c=sf.dust;
+  if(Math.random()<rate*dt*60*.5){const back=.4+Math.random()*.5,c=S.surf==='grass'?[.42,.4,.27]:sf.dust;
    if(loose){emit(CLUMP,x,y+.2,z,-S.vx*sn*back*.35+(Math.random()-.5)*2.5-sn*S.ws*6,1.5+Math.random()*3,-S.vx*cs*back*.35+(Math.random()-.5)*2.5-cs*S.ws*6,1.1,S.surf==='mud'?[.2,.14,.08]:c);CLUMP.v[(CLUMP.i+CLUMP.n-1)%CLUMP.n].g=y+.05}
    if(!loose||(S.surf!=='mud'&&S.surf!=='grass'&&wet<.5)||(S.surf==='grass'&&wet<.3))emit(DUST,x,y+.4,z,(Math.random()-.5)*1.5-sn*v*.15,.6+Math.random(),(Math.random()-.5)*1.5-cs*v*.15,2.2,loose?c.map(k=>k*1.1):[.75,.75,.75])}}}
 // ---------- Start lights ----------
 const CD={on:false,t:0,lit:0,hold:0};
 function lineUp(){started=false;reset(0);CD.on=true;CD.t=0;CD.lit=0;CD.hold=.3+Math.random()*1.2;$('coach').textContent='Watch the start lights. Go when all five go out.'}
-function countdown(dt){CD.t+=dt;const n=Math.min(5,Math.floor(CD.t/.7));if(n!==CD.lit){CD.lit=n;lights.forEach((l,i)=>l.material.color.setHex(i<n?0xff1a1a:0x330606));if(n)beep(520,.12)}
+function countdown(dt){CD.t+=dt;const n=Math.min(5,Math.floor(CD.t/.7));if(n!==CD.lit){CD.lit=n;lights.forEach((l,i)=>l.material.color.setHex(i<n?0xff1a1a:0x330606).multiplyScalar(i<n?6:1));if(n)beep(520,.12)}
  if(CD.lit===5&&CD.t>3.5+CD.hold){CD.on=false;lights.forEach(l=>l.material.color.setHex(0x330606));started=true;T.lap=1;T.t=0;T.lapStart=0;T.secStart=0;beep(880,.25);$('coach').textContent='Lights out. Go!'}}
 // ---------- Sound: engine, tyres, gravel, wind (Web Audio, synthesised) ----------
 const AU={ctx:null,on:true};
@@ -781,6 +735,8 @@ function audioTick(){const c=AU.ctx;if(!c)return;const t=c.currentTime,v=Math.hy
  const slideR=Math.abs(S.ar)+Math.abs(S.af)*.5;AU.squeal.g.gain.setTargetAtTime(S.surf==='tarmac'?Math.min(.22,Math.max(0,slideR-.09)*1.1+(S.ws>.3?.08:0)+(S.lockF||S.lockR?.12:0))*Math.min(v/8,1):0,t,.05);
  AU.crunch.g.gain.setTargetAtTime(S.surf==='tarmac'?0:Math.min(.5,v/30*(S.surf==='gravel'?.5:S.surf==='sand'?.4:.3)+S.ws*.15+slideR*.2),t,.08);AU.wind.g.gain.setTargetAtTime(Math.min(.25,v*v/7000),t,.1)}
 $('snd').onclick=()=>{initAudio();AU.on=!AU.on;if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume();$('snd').textContent=AU.on?'Sound: on':'Sound: off'};
+let gfxMode='auto';try{gfxMode=new URLSearchParams(location.search).get('gfx')||localStorage.getItem('ckt-gfx')||'auto'}catch(e){}if(!['high','light'].includes(gfxMode))gfxMode='auto';$('gfxq').value=gfxMode;
+$('gfxq').onchange=e=>{GFX.setMode(e.target.value);Object.assign(AQ,{n:0,t:0,skip:60,prev:0,done:false});try{localStorage.setItem('ckt-gfx',e.target.value)}catch(_){}e.target.blur();R.domElement.focus()};
 $('help').value=HELP.on?'on':'off';
 $('help').onchange=e=>{HELP.on=e.target.value==='on';HELP.k=0;try{localStorage.setItem('ckt-help',e.target.value)}catch(_){}e.target.blur();R.domElement.focus()};
 $('gbox').onchange=e=>{S.auto=e.target.value==='auto';$('gbox').blur()};
@@ -796,9 +752,10 @@ function adaptRes(ms){if(AQ.done||R.xr.isPresenting||document.hidden||ms>250)ret
  AQ.t+=ms;if(++AQ.n<90)return;const avg=AQ.t/AQ.n,pr=R.getPixelRatio();AQ.n=AQ.t=0;
  const set=v=>{R.setPixelRatio(v);resize();AQ.skip=20};
  if(AQ.prev&&avg>AQ.prev*.93){AQ.done=true;set(AQ.pr);return}
- AQ.prev=0;if(avg>20.5&&pr>.75){AQ.pr=pr;AQ.prev=avg;set(Math.max(.75,pr*.82))}}
+ AQ.prev=0;if(avg>20.5&&GFX.slower()){AQ.skip=90;return} // drop the post effects before dropping pixels
+  if(avg>20.5&&pr>.75){AQ.pr=pr;AQ.prev=avg;set(Math.max(.75,pr*.82))}}
 const BODY={p:0,vp:0,q:0,vq:0,h:0,vh:0};
-reset(0);
+reset(0);applyWeather();GFX.setMode(gfxMode);
 let lastT=0;
 R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);const now=performance.now();if(started)adaptRes(now-lastT);lastT=now;let inp=started||CD.on?readInput():{thr:0,brk:0,st:0,hb:0};if(CD.on){inp={thr:inp.thr,brk:0,st:0,hb:0};countdown(dt)}
  acc+=dt;const h=1/240;while(acc>=h){const prev=S.idx;step(h,inp);if(CD.on){S.vx=S.vy=S.r=0;S.ws=0}if(started){T.t+=h;timing(prev)}acc-=h}
@@ -815,10 +772,10 @@ R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);const now=perfor
  for(const w of MW.all)w.position.y=w.userData.y0-BODY.h+Math.sin(BODY.p)*w.position.z-Math.sin(BODY.q)*w.position.x;
  const ws=kart.userData.wheels,sa=S.delta;ws[0].rotation.y=ws[1].rotation.y=sa;
  if(MW.front.length){spin+=S.wf*dt;spinR+=S.wr*dt;for(const w of MW.front){w.rotation.set(spin,sa,0,'YXZ')}for(const w of MW.back)w.rotation.set(spinR,0,0)}
- sun.position.set(S.x+SUNDIR.x*150,S.y+SUNDIR.y*150,S.z+SUNDIR.z*150);sun.target.position.set(S.x,S.y,S.z);sky.position.set(S.x,0,S.z);
- effects(dt,snK,csK);updP(DUST,dt,1.6,0);updP(CLUMP,dt,.4,9.81);if(rain.visible){rain.position.set(cam.position.x||S.x,(cam.position.y||S.y)-8,cam.position.z||S.z);rain.position.y-=(T.t*14)%11}
+ GFX.frame(dt,S.x,S.y,S.z,S.gx,S.gz,SURF[S.surf].dust);
+ effects(dt,snK,csK);updP(DUST,dt,1.6,0);updP(SPRAY,dt,1.9,1.6);updP(CLUMP,dt,.4,9.81);
  audioTick();
- placeCam(dt);if(MW.head)MW.head.visible=camMode!==1&&!R.xr.isPresenting;updateLOD();R.render(scene,cam);
+ placeCam(dt);if(MW.head)MW.head.visible=camMode!==1&&!R.xr.isPresenting;updateLOD();GFX.look(eye);GFX.render();
  placeGhost();uiT+=dt;frame++;if(uiT>.1){uiT=0;const del=deltaBest();trainUI(del,kmh);
   $('spd').firstChild.nodeValue=kmh;$('gearV').textContent=S.gear;$('rpmV').textContent=Math.round(S.rpm/100)*100;$('bR').style.width=Math.min(100,S.rpm/P.red*100)+'%';$('cLap').textContent='Lap '+T.lap+' · gear '+S.gear;$('bT').style.width=S.thr*100+'%';$('bB').style.width=S.brk*100+'%';
   const sw=Math.abs(S.st)*50;Object.assign($('bS').style,{width:sw+'%',left:(S.st>0?50-sw:50)+'%'});
@@ -850,17 +807,16 @@ function makeDriver(){const d=new THREE.Group(),M=c=>new THREE.MeshLambertMateri
  const wh=add(new THREE.TorusGeometry(.14,.02,8,20),dark,0,.78,.28,-.9);             // steering wheel
  return d}
 // Merge the kart's many small parts into one mesh per moving piece (body and each wheel), all sharing one material.
-// Colours go into the vertices; roughness and metalness come from a small lookup texture with one texel per old material.
+// Colours go into the vertices; clear coat, roughness, metalness and the kind of surface come from a small lookup texture (GFX.kartMaterial).
 function mergeKart(root){root.updateMatrixWorld(true);const parts=[];root.traverse(o=>{if(o.isMesh)parts.push(o)});
- const mats=[...new Set(parts.map(o=>o.material))];if(mats.some(m=>m.map||m.normalMap||m.transparent||!m.isMeshStandardMaterial))return;
- const px=new Uint8Array(mats.length*4);mats.forEach((m,i)=>px.set([255,Math.round(m.roughness*255),Math.round(m.metalness*255),255],i*4));
- const lut=new THREE.DataTexture(px,mats.length,1,THREE.RGBAFormat);lut.needsUpdate=true;
- const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1,roughnessMap:lut,metalnessMap:lut,side:mats[0].side});
+ if(parts.some(o=>o.material.map||!o.material.isMeshStandardMaterial))return;
+ const looks=[],key=new Map(),lookOf=o=>{const l=GFX.partLook(o.material,o.name),k=JSON.stringify([l,o.material.name]);if(!key.has(k)){key.set(k,looks.length);looks.push(l)}return key.get(k)};for(const o of parts)o.userData.look=lookOf(o);
+ const mat=GFX.kartMaterial(looks,parts[0].material.side);
  const head=new THREE.Group();root.add(head);head.updateMatrixWorld(true);MW.head=head; // own piece: hidden when the camera is inside the helmet
  const groups=new Map(),wheel=o=>{if(/^(helmet|visor|neck)/.test(o.name))return head;for(let p=o;p&&p!==root;p=p.parent)if(/^wheel-(front|back)-(left|right)$/.test(p.name))return p;return root};
  for(const o of parts){const w=wheel(o);if(!groups.has(w))groups.set(w,[]);groups.get(w).push(o)}
  for(const[owner,list]of groups){const inv=owner.matrixWorld.clone().invert(),pos=[],nor=[],col=[],uv=[],idx=[];
-  for(const o of list){const g=o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld)),p=g.attributes.position,n=g.attributes.normal,base=pos.length/3,c=o.material.color,u=(mats.indexOf(o.material)+.5)/mats.length;
+  for(const o of list){const g=o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld)),p=g.attributes.position,n=g.attributes.normal,base=pos.length/3,lk=looks[o.userData.look],c=lk.c?new THREE.Color(...lk.c):o.material.color,u=(o.userData.look+.5)/looks.length;
    for(let i=0;i<p.count;i++){pos.push(p.getX(i),p.getY(i),p.getZ(i));nor.push(n.getX(i),n.getY(i),n.getZ(i));col.push(c.r,c.g,c.b);uv.push(u,.5)}
    for(let i=0;i<g.index.count;i++)idx.push(base+g.index.getX(i))}
   const g=new THREE.BufferGeometry();for(const[k,a,s]of[['position',pos,3],['normal',nor,3],['color',col,3],['uv',uv,2]])g.setAttribute(k,new THREE.Float32BufferAttribute(a,s));g.setIndex(idx);
@@ -880,6 +836,17 @@ function loadModels(){if(!THREE.GLTFLoader){msg('3D models need the GLTF loader;
  L.load('models/cone.gltf.json',gl=>bake(gl.scene,(g,mt)=>{if(!g)return;g.scale(1.3,1.3,1.3);const spots=[];for(let i=20;i<N;i+=45){const p=pts[i],t=tang[i];for(const s of[-1,1]){const lat=s*(W/2+.8),x=p.x-t.z*lat,z=p.z+t.x*lat;spots.push([x,z,heightAt(i,lat,x,z)])}}
   const im=new THREE.InstancedMesh(g,mt,spots.length),M=new THREE.Matrix4();spots.forEach((q,i)=>{M.makeTranslation(q[0],q[2],q[1]);im.setMatrixAt(i,M)});im.castShadow=true;scene.add(im)}))}
 loadModels();
+// ---------- Forest, grandstand and marshal towers (models/scenery.glb, made in Blender) ----------
+function loadScenery(){if(!THREE.GLTFLoader)return;new THREE.GLTFLoader().load('models/scenery.glb',gl=>{
+ const side=(i,s,d)=>{const lat=s*(FENCE+d),[x,z]=offPt(i,lat),t=tang[i];return[x,heightAt(i,lat,x,z)-.15,z,Math.atan2(t.z*s,-t.x*s)]},place=[['grandstand',...side(26,1,2.2)]];
+ for(const c of CORN){const s=c.dir==='left'?-1:1,p=side(c.mid,s,2.4);if(trueLat(p[0],p[2])>FENCE+1.8&&(p[0]-place[0][1])**2+(p[2]-place[0][3])**2>500)place.push(['tower',...p])}
+ // woods with clearings: noise decides how thick they are, and the infield stays open enough to read the track ahead
+ const thick=(x,z)=>Math.sin(x*.021+1.3)*Math.cos(z*.026-.6)+.6*Math.sin(x*.053-z*.047+2),list=[];
+ for(let a=0;a<GFX.TREES*9&&list.length<GFX.TREES;a++){const x=rnd(-455,535),z=rnd(-455,535),d=thick(x,z);if(d<-.55&&Math.random()<.93)continue;const[i,l,al]=nearestIdx(x,z),lat=Math.abs(l),out=Math.hypot(l,al);if(out<FENCE+3)continue;if(out<60&&Math.random()<(x>-12&&x<170&&z>-90&&z<185?.72:.3))continue;
+  if(place.some(p=>(p[1]-x)**2+(p[3]-z)**2<(p[0]==='tower'?30:260)))continue;const oak=Math.random()<.22+.35*sstep(-.2,1.2,Math.sin(x*.017+z*.013))?1:0;
+  list.push([x,heightAt(i,l,x,z)-.15,z,rnd(.62,1.28)*(oak?1:1.08),rnd(.86,1.2),oak,rnd(0,6.28),Math.random()])}
+ GFX.forest(gl,list,place)},undefined,()=>msg('Could not load the trees and grandstand.'))}
+loadScenery();
 window.__S=S;window.__T=T;window.__TR=TR;window.__CORN=CORN;
 }
 </script>
