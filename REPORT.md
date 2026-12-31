@@ -141,10 +141,37 @@ In `tests/keyboard_test.js` (48 laps, all tracks, help on) barrier hits fell fro
 
 In a storm the widest angle is 38 degrees, with no spins. The drivers are simulated and the pad is open and flat; a person has not judged the feel yet.
 
+### 5.6 Independent review (31 Dec)
+
+A reviewer with no part in building the game played it and scored 14 areas out of 10. The weakest were fixed first, then the reviewer scored it again. The reviewer was a separate Claude session, not a person, and had no headset, wheel, phone or graphics card.
+
+| Area | First review | After the fixes |
+|---|---|---|
+| First-time use | 5 | 7 |
+| Coaching | 3 | 7.5 |
+| Driving feel | 7 | 7 |
+| Racing | 7 | 7 |
+| Track variety | 4 | 6.5 |
+| Graphics | 8 | 8 |
+| On-screen information | 4 | 7.5 |
+| Sound | 6 | 7 |
+| Phone | 5 | 7.5 |
+| VR | 4 | 6.5 |
+| Wheels and pads | 3 | 7 |
+| Easy to read and use | 4 | 7 |
+| Robustness | 6 | 7 |
+| Speed on real devices | not scored | not scored |
+
+**What changed:** coaching that names a cause and one fix for each corner, seven lessons, two more circuits, a pause menu, a racing line, a wheel and pedal set-up, a menu and tips inside the headset, saved settings, driver names and larger text. How the kart drives was not changed.
+
+The second review also listed 12 smaller problems. All 12 were changed afterwards, but the reviewer has not scored that version. The main ones: the racing line was red for about half of a normal lap and now marks only braking; a change in the pause menu could wipe a session and now waits for a yes; race resets and corner cuts now cost time.
+
+**Not tested:** a real headset (only an emulated Quest 3), a real steering wheel (only a simulated one), a real phone, frame rate on real devices, and the sound by ear. The lesson marks were set with a computer driver.
+
 ## 6. Next steps
 
 1. Test gyro steering and Enter VR on real devices using the GitHub Pages link (Android Chrome, iPhone Safari, Meta Quest browser).
 2. Have a real cross kart driver try each surface and adjust the estimated grip values.
-3. Add structured lessons (launch, braking point, gravel drift, handbrake hairpin) with pass marks from telemetry.
-4. Save driver progress between sessions and compare candidates.
+3. Watch new drivers take the seven lessons and adjust the pass and gold marks.
+4. Compare candidates side by side; progress is now saved for each driver on one computer.
 5. Run the full-lap bot test on the real track again after the grip update.
