@@ -125,6 +125,22 @@ The kart was reported as hard to turn. `tests/turn_test.js` holds a steering key
 
 In `tests/keyboard_test.js` (48 laps, all tracks, help on) barrier hits fell from 82 to 5, still with no spins. The beginner's time on the grass on tarmac fell from 37% to 6%. The average driver is about 3 s a lap slower on tarmac, because the help lifts the gas in corners. With help off the kart now spins more easily (177 spins against 107 for the average driver); slides are still catchable in `tests/physics_test.js`. These are simulated drivers, not people.
 
+### 5.5 Drifting (31 Dec)
+
+`tests/drift_hold_test.js` starts a drift with 0.4 s of handbrake on a flat pad, then stays on the gas for the rest of 6 s, dry and in a storm, with driving help on. Before, a drift started easily but was not worth holding: with the steering key kept down the tail went to 45-80 degrees and the kart slowed almost to a stop, spinning on mud and sand.
+
+**Changes, all in driving help:** once the handbrake has started a drift, holding the key into the corner keeps some gas on and adds opposite lock if the tail goes too far; releasing the key ends the drift; the angle aimed for is a little smaller, more so on mud and sand. Without the handbrake nothing changes, and neither does the kart with help off.
+
+| Key held, from 45 km/h, dry | Widest angle before | After | Speed after 6 s before | After |
+|---|---|---|---|---|
+| Tarmac | 45 deg | 27 deg | 19 km/h | 53 km/h |
+| Gravel | 51 deg | 30 deg | 18 km/h | 47 km/h |
+| Dirt | 48 deg | 29 deg | 17 km/h | 51 km/h |
+| Mud | 69 deg | 30 deg | 4 km/h | 35 km/h |
+| Sand | 72 deg | 31 deg | 7 km/h | 34 km/h |
+
+In a storm the widest angle is 38 degrees, with no spins. The drivers are simulated and the pad is open and flat; a person has not judged the feel yet.
+
 ## 6. Next steps
 
 1. Test gyro steering and Enter VR on real devices using the GitHub Pages link (Android Chrome, iPhone Safari, Meta Quest browser).

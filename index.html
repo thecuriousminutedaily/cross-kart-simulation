@@ -168,7 +168,7 @@ kbd{font:600 12px Barlow,sans-serif;border:1px solid var(--line);border-radius:3
       <div class="row" id="raceStart"></div>
       <fieldset id="trkPick"></fieldset>
       <button class="pri" id="go">Start driving</button>
-      <p>Grip changes with surface and weather, and every input is logged. Driving help eases the gas and steering so the kart does not spin; tap the handbrake in a corner to drift. Turn the help off in the panel for the raw kart.</p>
+      <p>Grip changes with surface and weather, and every input is logged. Driving help eases the gas and steering so the kart does not spin; tap the handbrake in a corner to drift, keep steering and gas held to hold it, and let go of the steering to end it. Turn the help off in the panel for the raw kart.</p>
       <p class="keys"><kbd>W</kbd>/<kbd>↑</kbd> throttle · <kbd>S</kbd>/<kbd>↓</kbd> brake (hold to reverse) · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer · <kbd>Space</kbd> handbrake · <kbd>Q</kbd>/<kbd>E</kbd> shift down/up (manual) · <kbd>C</kbd> camera · <kbd>R</kbd> reset to track. Gamepad: left stick, RT, LT, A. On a phone or tablet, slide the steering pad at bottom left and hold Gas, Brake or HB. Turn the phone sideways or tap Full screen for landscape.</p>
     </div></div>
   </div>
@@ -422,7 +422,10 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // where the rear tyres grip best it eases the gas and the turn-in. It only moves the driver's own controls; the tyre model is the same.
 // Asking for more turn than the front tyres have grip for also eases the gas (push), so holding the key tightens the line instead of running wide.
 // Pulling the handbrake asks for a drift, so until the kart is straight again the help lets the tail out to a bigger angle.
-const HELP={on:true,lead:.35,from:.5,gas:1,steer:2,spin:.12,drift:.4,turn:.6,rate:12,brake:.85,push:.8,k:0};try{HELP.on=localStorage.getItem('ckt-help')!=='off'}catch(e){}
+// Holding the key into the corner then holds the drift: the help keeps some gas on (dgas) and adds opposite lock (back) if the tail goes too far.
+// Past that the gas closes too, except on mud and sand, where it takes power to keep moving.
+// Letting go of the key ends it (end: how fast).
+const HELP={on:true,lead:.35,from:.5,gas:1,steer:2,spin:.12,drift:.25,turn:.6,rate:12,brake:.85,push:.8,dgas:.4,back:1,end:.5,k:0};try{HELP.on=localStorage.getItem('ckt-help')!=='off'}catch(e){}
 function step(dt,inp){
  const d=nearest(false);if(d>30)nearest(true);
  S.surf=Math.abs(S.lat)>W/2+.3?'grass':surfAt(S.idx/N);const sf=SURF[S.surf];S.mu=sf.mu*WX[wx][S.surf];const mu=S.mu,g=9.81;
@@ -431,13 +434,15 @@ function step(dt,inp){
   // caster: once the kart slides, the front wheels swing towards the direction of travel by themselves, as a loosely held real wheel does
   caster=S.vx>3?Math.sign(S.beta)*Math.max(0,Math.abs(S.beta)-.06)*P.caster:0;
  let hand=S.st*P.maxSt/(counter?1:1+Math.abs(S.vx)/30),gas=S.thr;
+ const hold=Math.max(0,-S.st*Math.sign(S.beta)); // how firmly the driver steers into the slide
  if(S.hb&&v>4)HELP.k=1;else if(Math.abs(S.beta)<.1||v<3)HELP.k=Math.max(0,HELP.k-dt*3);
- if(HELP.on&&S.vx>3){const best=Math.atan(sf.tp)+HELP.drift*HELP.k,sg=Math.sign(S.beta),
+ else if(HELP.k)HELP.k=clamp(HELP.k+dt*(hold>.3?3:-HELP.end),0,1);
+ if(HELP.on&&S.vx>3){const best=Math.atan(sf.tp)+HELP.drift*HELP.k*Math.min(1,.2/sf.tp),sg=Math.sign(S.beta),
    swing=Math.max(0,Math.abs(S.beta)+Math.max(0,(S.ay/S.vx-S.r)*sg)*HELP.lead-best*HELP.from)/best; // where the tail will be in a moment, in units of the best angle
-  gas*=clamp(1-swing/HELP.gas,0,1);
+  gas*=clamp(1-swing/HELP.gas,HELP.dgas*HELP.k*(sf.res>.8?1:clamp((1.4-swing)*2.5,0,1)),1);
   const into=hand*S.beta<0,most=P.L*mu*g/(v*v)+sf.tp*HELP.turn;
   if(!HELP.k&&!counter)gas*=1-HELP.push*clamp(Math.abs(hand)/most-1,0,1);
-  hand=Math.sign(hand)*Math.min(Math.abs(hand),most+(into?0:Math.abs(S.beta)));if(into)hand*=clamp(1-swing/HELP.steer,0,1)}
+  hand=Math.sign(hand)*Math.min(Math.abs(hand),most+(into?0:Math.abs(S.beta)));if(into)hand*=clamp(1-swing/HELP.steer*(1+HELP.k),-HELP.k*HELP.back,1)}
  if(HELP.on&&!HELP.k)gas*=clamp(1-(S.ws-HELP.spin)*2,.25,1);
  const delta=S.delta=clamp(hand*caster>0?Math.sign(hand)*Math.max(Math.abs(hand),Math.abs(caster)):hand+caster,-P.maxSt,P.maxSt);
  const u=Math.max(Math.abs(S.vx),1.5),sgn=S.vx>=0?1:-1,vyf=S.vy+P.a*S.r,vyr=S.vy-P.b*S.r;

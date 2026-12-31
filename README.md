@@ -36,7 +36,7 @@ The computer drivers use the same kart, engine and tyre physics as you. They fol
 ## How to drive
 
 - **Keyboard:** W/↑ throttle · S/↓ brake (hold to reverse) · A D/← → steer · Space handbrake · Q/E gears · C camera · R reset
-- **Driving help** (on by default): keys and screen buttons are all or nothing, so the kart eases the gas, steering and brakes for you and does not spin. Holding a steering key also eases the gas in tight corners, so the kart turns in instead of running wide. Tap the handbrake as you turn in to drift: the help then lets the tail out further. Choose **Driving help: off** in the panel to control the raw kart yourself.
+- **Driving help** (on by default): keys and screen buttons are all or nothing, so the kart eases the gas, steering and brakes for you and does not spin. Holding a steering key also eases the gas in tight corners, so the kart turns in instead of running wide. Tap the handbrake as you turn in to drift: the help then lets the tail out further. Keep the steering key and the gas held to hold the drift, and let go of the key to end it. Choose **Driving help: off** in the panel to control the raw kart yourself.
 - **Gamepad:** left stick, RT, LT, A
 - **Phone or tablet:** turn it sideways (or tap Full screen), slide the steering pad at bottom left and hold Gas, Brake or HB. For tilt steering, open the panel, turn on **Gyro steering**, hold the phone like a wheel and tap **Recenter**.
 - **VR:** open the link in a Meta Quest browser and tap **Enter VR**.
