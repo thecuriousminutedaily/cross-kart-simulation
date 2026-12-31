@@ -106,6 +106,25 @@ Four laps each, spins in total and typical lap:
 
 Handbrake drifts with help on peak at 19–35° on tarmac and 28–41° on the loose surfaces, with no spins. The beginner still runs wide onto the grass, because it enters corners too fast; the help does not brake for the driver. This is a simulated driver, not a person.
 
+### 5.4 Turning (31 Dec)
+
+The kart was reported as hard to turn. `tests/turn_test.js` holds a steering key on a flat pad and measures the turn. The report was right, with driving help on:
+
+- In slow corners on tarmac the kart turned much wider than its tyres allow. The solid rear axle pushed it straight on, because the model left too much weight on the inside rear wheel. A real kart is set up so that wheel goes light.
+- Holding the gas and the steering together, as keys invite, ran the kart wide: the help limited the steering but kept the power on.
+- After letting go of the key the kart kept turning for about half a second.
+
+**Changes:** the rear axle now carries 70% of the cornering weight transfer, up from 50% (an estimate); the help eases the gas when the driver asks for more turn than the front tyres can give; and with help on the steering answers twice as fast.
+
+| Tarmac, steering key held | Before | After |
+|---|---|---|
+| Turn radius at 30 km/h | 9.0 m | 5.9 m |
+| Turn radius, entering at 45 km/h | 15.6 m | 9.8 m |
+| Turned in 1.5 s from 45 km/h, gas held | about 60° | 74° |
+| Time to stop turning after release, 45 km/h | 0.50 s | 0.38 s |
+
+In `tests/keyboard_test.js` (48 laps, all tracks, help on) barrier hits fell from 82 to 5, still with no spins. The beginner's time on the grass on tarmac fell from 37% to 6%. The average driver is about 3 s a lap slower on tarmac, because the help lifts the gas in corners. With help off the kart now spins more easily (177 spins against 107 for the average driver); slides are still catchable in `tests/physics_test.js`. These are simulated drivers, not people.
+
 ## 6. Next steps
 
 1. Test gyro steering and Enter VR on real devices using the GitHub Pages link (Android Chrome, iPhone Safari, Meta Quest browser).
