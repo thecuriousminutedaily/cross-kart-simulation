@@ -270,9 +270,9 @@ const RN=2600,rain=(()=>{const a=new Float32Array(RN*2*2*3),e=new Float32Array(R
  const m=new T.LineSegments(g,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:U.time,ambC:U.ambC},vertexShader:`attribute float e;uniform float uTime;varying float vA;void main(){vec3 v=vec3(1.3,-15.,.7),b=vec3(36.,18.,36.);vec3 p=mod(position*b+v*uTime-cameraPosition,b)-b*.5;float d=length(p);vA=(1.-e*.8)*smoothstep(18.,7.,d)*smoothstep(.6,2.,d);gl_Position=projectionMatrix*viewMatrix*vec4(p+cameraPosition-v*.034*e,1.);}`,
   fragmentShader:'uniform vec3 ambC;varying float vA;void main(){gl_FragColor=vec4(ambC*1.7,vA*.42);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}'}));m.frustumCulled=false;m.visible=false;m.renderOrder=4;scene.add(m);return m})();
 // ---------- post effects (high only) ----------
-const P={w:0,h:0},PU={tC:{value:null},tD:{value:null},tG:{value:null},tB:{value:null},pInv:{value:new T.Matrix4()},proj:{value:new T.Matrix4()},up:{value:V(0,1,0)},px:{value:new T.Vector2()},wet:U.wet,expo:{value:1},time:U.time,tA:{value:null},tV:{value:null},sm0:{value:null},sm1:{value:null},sM0:{value:new T.Matrix4()},sM1:{value:new T.Matrix4()},two:{value:0},camW:{value:new T.Matrix4()},view:{value:new T.Matrix4()},pVP:{value:new T.Matrix4()},shut:{value:0},
+const KARTS=8,P={w:0,h:0},PU={tC:{value:null},tD:{value:null},tG:{value:null},tB:{value:null},pInv:{value:new T.Matrix4()},proj:{value:new T.Matrix4()},up:{value:V(0,1,0)},px:{value:new T.Vector2()},wet:U.wet,expo:{value:1},time:U.time,tA:{value:null},tV:{value:null},sm0:{value:null},sm1:{value:null},sM0:{value:new T.Matrix4()},sM1:{value:new T.Matrix4()},two:{value:0},camW:{value:new T.Matrix4()},view:{value:new T.Matrix4()},pVP:{value:new T.Matrix4()},shut:{value:0},
  sunV:{value:V(0,1,0)},sunC:U.sunC,ambC:U.ambC,rays:{value:0},n3:{value:n3},tG3:VS.tex,org:VS.org,puffs:{value:0},smokeC:VS.c,airK:{value:0},uRain:U.rain,tR:RP.tex,ripW:RP.win,ripK:{value:0},uNoise:U.noise,
- mInv:{value:[0,1,2,3].map(()=>new T.Matrix4())},mPrev:{value:[0,1,2,3].map(()=>new T.Matrix4())},mN:{value:0},heatA:{value:new T.Vector4()},hot:{value:0},mirage:{value:0}};
+ mInv:{value:Array.from({length:KARTS},()=>new T.Matrix4())},mPrev:{value:Array.from({length:KARTS},()=>new T.Matrix4())},mN:{value:0},heatA:{value:new T.Vector4()},hot:{value:0},mirage:{value:0}};
 const VP=`uniform sampler2D tC,tD;uniform mat4 pInv,proj;uniform vec2 px;varying vec2 uvS;
 float dz(vec2 u){return texture2D(tD,u).x;}vec3 vp(vec2 u,float d){vec4 p=pInv*vec4(vec3(u,d)*2.-1.,1.);return p.xyz/p.w;}
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}`;
@@ -313,8 +313,8 @@ void main(){vec4 c=texture2D(tC,uvS);float d=dz(uvS);vec3 p=vp(uvS,d);vec4 g=vec
   float f=.05+.95*pow(1.-max(dot(-v,up),0.),3.2);vec4 h=mirror(p,n,.75+.25*j);c.rgb=mix(c.rgb,h.rgb,h.a*f*smoothstep(0.,.8,m)*.92);}
  gl_FragColor=vec4(max(c.rgb*A.a+A.rgb,c.rgb*A.a*.45),1.);}`,PU);
 // How far each pixel moved during the shutter time. Karts (GFX.movers) carry their pixels along, so they stay sharp.
-const velMat=pass(VP+`uniform mat4 camW,pVP,mInv[4],mPrev[4];uniform float mN,shut;
-void main(){vec4 w=camW*vec4(vp(uvS,dz(uvS)),1.),o=w;for(int i=0;i<4;i++){if(float(i)>=mN)break;vec3 l=(mInv[i]*w).xyz;if(abs(l.x)<1.1&&l.y>.05&&l.y<1.9&&abs(l.z)<1.7){o=mPrev[i]*vec4(l,1.);break;}}
+const velMat=pass(VP+`uniform mat4 camW,pVP,mInv[${KARTS}],mPrev[${KARTS}];uniform float mN,shut;
+void main(){vec4 w=camW*vec4(vp(uvS,dz(uvS)),1.),o=w;for(int i=0;i<${KARTS};i++){if(float(i)>=mN)break;vec3 l=(mInv[i]*w).xyz;if(abs(l.x)<1.1&&l.y>.05&&l.y<1.9&&abs(l.z)<1.7){o=mPrev[i]*vec4(l,1.);break;}}
  vec4 q=pVP*o;vec2 v=q.w>0.?(uvS-(q.xy/q.w*.5+.5))*shut:vec2(0.);gl_FragColor=vec4(v*min(1.,.055/max(length(v),1e-6)),0.,1.);}`,PU);
 // Hot air bends the picture (behind the exhaust, and low over far, sun-baked ground); then every pixel is smeared along its own speed.
 const blurMat=pass(VP+`uniform sampler2D tV,uNoise;uniform vec4 heatA;uniform float hot,mirage,time,shut;
@@ -342,7 +342,7 @@ function stepMirror(){if(!mirrorOn())return;if(!CB.rt){CB.rt=new T.WebGLCubeRend
 const movers=[],hA=V(0,0,0),hB=V(0,0,0),pc=V(0,0,0);let fdt=1/60,heat=0;
 // Everything the motion passes need to know about this frame and the last one.
 function motion(){const u=PU;u.camW.value.copy(cam.matrixWorld);u.view.value.copy(cam.matrixWorldInverse);hA.setFromMatrixPosition(cam.matrixWorld);const jump=P.cut||hA.distanceToSquared(pc)>16;pc.copy(hA);P.cut=false;
- u.shut.value=jump?0:Math.min(1.5,1/200/fdt)*FX.blur.value;let n=0;for(const m of movers){if(n>3)break;m.o.updateWorldMatrix(true,false);u.mInv.value[n].copy(m.o.matrixWorld).invert();u.mPrev.value[n].copy(jump||!m.was?m.o.matrixWorld:m.was);(m.was=m.was||new T.Matrix4()).copy(m.o.matrixWorld);n++}u.mN.value=n;
+ u.shut.value=jump?0:Math.min(1.5,1/200/fdt)*FX.blur.value;let n=0;for(const m of movers){if(n>=KARTS)break;if(!m.o.visible){m.was=null;continue}m.o.updateWorldMatrix(true,false);u.mInv.value[n].copy(m.o.matrixWorld).invert();u.mPrev.value[n].copy(jump||!m.was?m.o.matrixWorld:m.was);(m.was=m.was||new T.Matrix4()).copy(m.o.matrixWorld);n++}u.mN.value=n;
  u.hot.value=0;if(movers[0]&&FX.haze.value>0){const o=movers[0].o;hA.set(.26,.56,-1.42).applyMatrix4(o.matrixWorld).project(cam);hB.set(.26,1.45,-2.7).applyMatrix4(o.matrixWorld).project(cam);if(hA.z<1&&hB.z<1)u.hot.value=heat*FX.haze.value;u.heatA.value.set(hA.x*.5+.5,hA.y*.5+.5,hB.x*.5+.5,hB.y*.5+.5)}
  u.mirage.value=U.wet.value>.1?0:FX.haze.value;u.sunV.value.copy(SUNDIR).transformDirection(cam.matrixWorldInverse);u.rays.value=airOn()?FX.rays.value*(.042+.03*U.wet.value):0;u.ripK.value=RP.tex.value&&U.wet.value>=.3?FX.ripples.value:0;
  u.sm0.value=sun.shadow.map&&sun.shadow.map.texture;u.sM0.value.multiplyMatrices(sun.shadow.matrix,cam.matrixWorld);u.two.value=sun2.visible&&sun2.shadow.map?1:0;if(u.two.value){u.sm1.value=sun2.shadow.map.texture;u.sM1.value.multiplyMatrices(sun2.shadow.matrix,cam.matrixWorld)}
@@ -365,8 +365,9 @@ return{MAT,U,Q,FX,airOn,TREES,load,setWeather,forest,partLook,kartMaterial,parti
  setMode(m){Q.mode=['high','light'].includes(m)?m:'auto';Q.slow=0;apply()},
  // Called when frames are slow. True means it had something to give up: first the live reflections, air and wide shadows, then all post effects.
  slower(){if(Q.mode!=='auto'||!Q.hi)return false;Q.slow++;apply();return true},
- // Anything that drives, up to four, the player's kart first. Movers stay sharp in the motion blur; the first one gets the reflections and the heat haze.
+ // Anything that drives, up to eight, the player's kart first. Movers stay sharp in the motion blur; the first one gets the reflections and the heat haze.
  addMover(o){movers.push({o,was:null})},
+ dropMover(o){const i=movers.findIndex(m=>m.o===o);if(i>=0)movers.splice(i,1)},
  // heading (sin, cos), speed in m/s and exhaust heat 0-1 of the player's kart: smoke, ripples and heat haze
  drive(dt,x,y,z,sn,cs,v,h){heat+=(h-heat)*Math.min(1,dt*2);VS.step=Math.min(1.5,v*dt*2);VS.sn=sn;VS.cs=cs;if(airOn())stepSmoke(dt,x-sn*7,y,z-cs*7);else if(VS.L.length){VS.L.length=0;VS.n.value=0}stepRipples(dt,x,z,sn,cs,v)},
  frame(dt,x,y,z,gx,gz,c){U.time.value+=dt;fdt=Math.max(dt,1e-3);setBounce(c,dt);aimSun(x,y,z);upW.lerp(upT.set(-gx,1,-gz).normalize(),Math.min(1,dt*6)).normalize();sky.position.set(x,0,z);stepClouds(dt)},

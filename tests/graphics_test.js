@@ -5,7 +5,7 @@ const http=require('http'),fs=require('fs'),path=require('path'),{chromium}=requ
 const root=path.resolve(__dirname,'..'),TYPES={'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png','.webp':'image/webp'};
 const swap=(s,a,b)=>{if(!s.includes(a))throw new Error('hook point not found: '+a);return s.replace(a,()=>b)};
 const hook=s=>{s=swap(s,'R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05)','R.setAnimationLoop(window.__frame=()=>{const dt=window.__dt||Math.min(clock.getDelta(),.05)');
- return swap(s,'window.__S=S;','Object.assign(window,{__R:R,__scene:scene,__GFX:GFX,__pts:pts,__tang:tang,__start:()=>{started=true},__reset:reset,__ready:()=>MW.front.length>0});window.__S=S;')};
+ return swap(s,'window.__S=S;','Object.assign(window,{__R:R,__scene:scene,__GFX:GFX,__pts:pts,__cam:cam,__tang:tang,__start:()=>{started=true},__reset:reset,__ready:()=>MW.front.length>0});window.__S=S;')};
 const srv=http.createServer((q,r)=>{const u=decodeURIComponent(q.url.split('?')[0]),f=path.join(root,u==='/'?'index.html':path.normalize(u));if(!fs.existsSync(f)||!fs.statSync(f).isFile()){r.writeHead(404);return r.end()}
  r.writeHead(200,{'content-type':TYPES[path.extname(f)]||'application/octet-stream'});r.end(u==='/'?hook(fs.readFileSync(f,'utf8')):fs.readFileSync(f))});
 // runs in the page
@@ -18,6 +18,12 @@ function effects(){const R=__R,G=__GFX,gl=R.getContext(),o={},bad=[];R.setAnimat
   {for(let i=0;i<7;i++)G.render();same('mirror',.001)}
   {G.FX.cascades.value=0;G.setMode('high');__frame();G.render();const n=__scene.children.filter(c=>c.isDirectionalLight&&c.visible).length;G.FX.cascades.value=1;G.setMode('high');__frame();const m=__scene.children.filter(c=>c.isDirectionalLight&&c.visible).length;fx.cascades=m;if(n!==1||m!==2)bad.push('cascaded shadows do not switch')}
   drive(195,16,0);{let a,b;for(const v of[1,0]){G.FX.blur.value=v;S.x+=.3;S.z+=.2;__frame();const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,px=new Uint8Array(w*h*4);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,px);v?a=px:b=px}G.FX.blur.value=1;fx.blur=+diff(a,b).toFixed(2);if(!(fx.blur>.5))bad.push('effect does nothing: blur')}
+  // eight karts: one that drives along with the camera must stay sharper than the same kart left out of the movers
+  {const T=THREE,mk=()=>{const m=new T.Mesh(new T.BoxGeometry(1.4,1.2,2.6,1,1,1).translate(0,.7,0),new T.MeshStandardMaterial({color:0xffffff}));const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');for(let i=0;i<8;i++){g.fillStyle=i%2?'#fff':'#000';g.fillRect(i*8,0,8,64)}m.material.map=new T.CanvasTexture(c);return m},ks=Array.from({length:7},mk),row=()=>ks.forEach((m,i)=>{const s=Math.sin(S.psi),c=Math.cos(S.psi),a=i<6?-60-i*4:-1.5,b=i<6?0:3.2;m.position.set(S.x+a*s+b*c,S.y,S.z+a*c-b*s);m.rotation.y=S.psi});
+   ks.forEach(m=>{__scene.add(m);G.addMover(m)});const real=G.render,look=()=>{G.render=()=>{row();real()};drive(195,24,0);const p=shot0();G.render=real;return p},shot0=()=>{const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,px=new Uint8Array(w*h*4);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,px);return px};
+   // sharpness of the last kart's stripes, where it stands on screen
+   const sharp=px=>{const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,v=ks[6].position.clone();v.y+=.8;v.project(__cam);const x=(v.x*.5+.5)*w|0,y=(v.y*.5+.5)*h|0;let s=0;for(let j=-6;j<=6;j++)for(let i=-14;i<14;i++){const k=((y+j)*w+x+i)*4;s+=Math.abs(px[k+1]-px[k+5])}return s};
+   const A=sharp(look());G.FX.blur.value=0;const C=sharp(look());G.FX.blur.value=1;G.dropMover(ks[6]);const B=sharp(look());fx.eighthKart={kept:A,noBlur:C,leftOut:B};if(!(Math.abs(A-C)<C*.03&&B<C*.95))bad.push('the eighth kart is smeared');ks.forEach(m=>{G.dropMover(m);__scene.remove(m)})}
   wx.value='storm';wx.onchange({target:wx});drive(430,16,0);same('ripples',.001);
   // the middle step for slower machines: post effects stay, the dearest extras go
   G.Q.slow=1;R.xr.dispatchEvent({type:'sessionend'});__frame();if(!G.Q.hi||G.airOn())bad.push('the in-between level is broken');{const e=gl.getError();if(e)bad.push('in-between level: GL error '+e)}G.setMode('high');
