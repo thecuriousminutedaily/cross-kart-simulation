@@ -1,10 +1,11 @@
 // Performance and regression check for the trainer. Run from the repo root:
-//   node tests/perf_test.js [path/to/index.html] [--shots=dir]
+//   node tests/perf_test.js [path/to/index.html] [--shots=dir] [--gfx=high|light]     (light is the default: no GPU here)
 // Serves the repo, opens the page in headless Chromium with a fixed random seed, and reports load time, CPU cost per
 // frame, draw calls and triangles (shadow pass included) at fixed spots on the lap, plus a scripted-drive fingerprint:
 // if that changes, the physics changed. Needs Playwright. Milliseconds depend on the machine; counts do not.
 const http=require('http'),fs=require('fs'),path=require('path'),{chromium}=require('playwright');
 const root=path.resolve(__dirname,'..'),args=process.argv.slice(2),shots=(args.find(a=>a.startsWith('--shots='))||'').slice(8);
+const gfx=(args.find(a=>a.startsWith('--gfx='))||'--gfx=light').slice(6);
 const page0=path.resolve(args.find(a=>!a.startsWith('--'))||path.join(root,'index.html'));
 const TYPES={'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png'};
 // test hooks, added to the served copy only
@@ -18,7 +19,7 @@ const seed=()=>{let a=12345;Math.random=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^
 (async()=>{await new Promise(r=>srv.listen(0,r));const b=await chromium.launch(),p=await b.newPage({viewport:{width:1280,height:720}}),errors=[];
  p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/ERR_|404/.test(m.text()))errors.push(m.text())});
  await p.route(/fonts\.(googleapis|gstatic)/,r=>r.abort());await p.addInitScript(seed);
- await p.goto(`http://localhost:${srv.address().port}/`);await p.waitForFunction(()=>window.__ready&&__ready());await p.waitForTimeout(1500);
+ await p.goto(`http://localhost:${srv.address().port}/?gfx=${gfx}`);await p.waitForFunction(()=>window.__ready&&__ready());await p.waitForTimeout(1500);
  const out=await p.evaluate(()=>{const R=__R,gl=R.getContext(),px=new Uint8Array(4),o={};R.setAnimationLoop(null);
   const nav=performance.getEntriesByType('navigation')[0];o.pageReadyMs=Math.round(nav.domContentLoadedEventEnd);document.getElementById('start').remove();
   R.info.autoReset=false;const sync=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);window.__dt=1/60;o.views={};

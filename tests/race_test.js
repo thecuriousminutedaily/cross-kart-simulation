@@ -22,7 +22,7 @@ const race=([tk,level,n,wx])=>{__R.setAnimationLoop(null);__setTrack(tk);__setWx
   best:A.order.map(k=>k.best&&+k.best.toFixed(1)),resets:A.npc.reduce((a,k)=>a+k.resets,0),grass:+st.slice(1).reduce((a,o)=>a+o.grass,0).toFixed(1),walls:st.slice(1).reduce((a,o)=>a+o.walls,0),spins:st.slice(1).reduce((a,o)=>a+o.spins,0),lapsTimed:__T.laps.length-l0}};
 (async()=>{await new Promise(r=>srv.listen(0,r));const b=await chromium.launch(),errors=[],fail=[];
  const open=async()=>{const c=await b.newContext({viewport:{width:1280,height:720}}),p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));await p.route(/fonts\.(googleapis|gstatic)/,r=>r.abort());
-  await p.goto(`http://localhost:${srv.address().port}/`);await p.waitForFunction(()=>window.__ready&&__ready());return p};
+  await p.goto(`http://localhost:${srv.address().port}/?gfx=light`,{timeout:90000});await p.waitForFunction(()=>window.__ready&&__ready(),null,{timeout:90000});return p};
  const p0=await open(),tracks=arg('tracks')?arg('tracks').split(','):await p0.evaluate(()=>Object.keys(__TRACKS)),levels=arg('levels')?arg('levels').split(','):['rookie','club','pro'],n=+arg('n')||5;
  // tracks side by side, a few pages at a time
  const todo=tracks.slice(),res={};await Promise.all([0,1,2].map(async()=>{let tk;while((tk=todo.shift())){const p=await open();for(const l of levels)res[tk+' '+l]=await p.evaluate(race,[tk,l,n,arg('wx')||'dry']);await p.context().close()}}));
@@ -30,8 +30,9 @@ const race=([tk,level,n,wx])=>{__R.setAnimationLoop(null);__setTrack(tk);__setWx
   if(o.fin.includes(null))fail.push(k+': not everyone finished');if(o.resets>1)fail.push(k+': karts stuck '+o.resets);if(o.over)fail.push(k+': karts inside each other');if(o.lapsTimed!==3)fail.push(k+': player laps timed '+o.lapsTimed);
   const f=Math.min(...o.best);if(f>=last)fail.push(k+': not faster than the level below');last=f}}
  // through the page
- const p=p0,txt=s=>p.textContent(s);await p.click('#modePick label:nth-of-type(2)');if(await txt('#go')!=='Start race')fail.push('start button');await p.selectOption('#raceStart [data-r=n]','3');await p.click('#go');
- if(await txt('#cPos')!=='P4/4')fail.push('not last on the grid');await p.waitForFunction(()=>__RACE.t>2,null,{timeout:30000});
+ const p=p0,txt=s=>p.textContent(s);p.setDefaultTimeout(120000);await p.evaluate(()=>__R.setPixelRatio(.25)); // few pixels, so that it runs without a graphics card
+ await p.click('#modePick label:nth-of-type(2)');if(await txt('#go')!=='Start race')fail.push('start button');await p.selectOption('#raceStart [data-r=n]','3');await p.click('#go');
+ if(await txt('#cPos')!=='P4/4')fail.push('not last on the grid');await p.waitForFunction(()=>__RACE.t>2,null,{timeout:240000});
  if(await p.evaluate(()=>__RACE.npc.every(k=>k.s.vx<2)))fail.push('opponents did not start');await p.evaluate(()=>__finish());await p.waitForSelector('#resRows tr');
  if(await p.locator('#resRows tr').count()!==4)fail.push('results rows');await p.click('#resAgain');await p.waitForTimeout(300);if(await p.evaluate(()=>__RACE.over||__RACE.t>0||document.getElementById('rep').classList.contains('open')))fail.push('race again');
  await p.selectOption('#mode','solo');await p.waitForTimeout(300);if(await p.evaluate(()=>__RACE.npc.length||!document.getElementById('cPos').hidden))fail.push('back to solo');
