@@ -401,7 +401,9 @@ function layTrack(w,x,y,z,hx,hz,c,width){const L=skLast[w];if(L&&(x-L[0])**2+(z-
 const P={m:390,L:1.77,a:1.06,b:.71,h:.4,tr:1.44,Iz:330,maxSt:.6,caster:1,CdA:.75,Fb:4300,Hb:2600,
  // about 315 kg of kart plus a 75 kg driver, 40/60 front/rear. 600cc four-cylinder, ~135 hp, 6-speed sequential box
  // (overall ratios incl. chain drive), rear wheels locked together on a solid axle. Rear tyres are wider, so they grip a little more.
- idle:1900,red:14500,Tpk:74,gears:[25,18.5,14.8,12.6,11.1,10.2],rw:.30,rf:.28,eff:.9,Je:.008,Jw:1.1,rearGrip:1.08};
+ // rollR: share of the cornering weight transfer the rear axle carries. High, as on a real kart: the inside rear wheel goes light, which is
+ // what lets a solid axle turn. (Estimate.)
+ idle:1900,red:14500,Tpk:74,gears:[25,18.5,14.8,12.6,11.1,10.2],rw:.30,rf:.28,eff:.9,Je:.008,Jw:1.1,rearGrip:1.08,rollR:.7};
 const torque=rpm=>{const x=rpm/11500;return P.Tpk*Math.max(.35,.3+1.4*x-.7*x*x)};
 let S={rpm:1900,gear:1,shiftT:0,auto:true,y:0,gx:0,gz:0,ws:0,wr:0,wf:0,beta:0,lockF:false,lockR:false,x:0,z:0,psi:0,vx:0,vy:0,r:0,st:0,thr:0,brk:0,hb:0,idx:0,lat:0,delta:0,hit:0,hitT:9,af:0,ar:0,ax:0,ay:0,axF:0,ayF:0,surf:'tarmac',mu:1,dist:0};
 // Tyre force for one contact patch from its sliding velocity. Drive, braking and cornering share one grip budget, and the force always
@@ -418,8 +420,9 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // Driving help: keys and screen buttons are all or nothing, so nobody can feed in the gas or ease the wheel as a kart driver does.
 // With help on, the kart does that part: it holds the steering near the front tyres' best grip, and as the tail swings past the angle
 // where the rear tyres grip best it eases the gas and the turn-in. It only moves the driver's own controls; the tyre model is the same.
+// Asking for more turn than the front tyres have grip for also eases the gas (push), so holding the key tightens the line instead of running wide.
 // Pulling the handbrake asks for a drift, so until the kart is straight again the help lets the tail out to a bigger angle.
-const HELP={on:true,lead:.35,from:.5,gas:1,steer:2,spin:.12,drift:.4,turn:.6,rate:6,brake:.85,k:0};try{HELP.on=localStorage.getItem('ckt-help')!=='off'}catch(e){}
+const HELP={on:true,lead:.35,from:.5,gas:1,steer:2,spin:.12,drift:.4,turn:.6,rate:12,brake:.85,push:.8,k:0};try{HELP.on=localStorage.getItem('ckt-help')!=='off'}catch(e){}
 function step(dt,inp){
  const d=nearest(false);if(d>30)nearest(true);
  S.surf=Math.abs(S.lat)>W/2+.3?'grass':surfAt(S.idx/N);const sf=SURF[S.surf];S.mu=sf.mu*WX[wx][S.surf];const mu=S.mu,g=9.81;
@@ -432,7 +435,9 @@ function step(dt,inp){
  if(HELP.on&&S.vx>3){const best=Math.atan(sf.tp)+HELP.drift*HELP.k,sg=Math.sign(S.beta),
    swing=Math.max(0,Math.abs(S.beta)+Math.max(0,(S.ay/S.vx-S.r)*sg)*HELP.lead-best*HELP.from)/best; // where the tail will be in a moment, in units of the best angle
   gas*=clamp(1-swing/HELP.gas,0,1);
-  const into=hand*S.beta<0;hand=Math.sign(hand)*Math.min(Math.abs(hand),P.L*mu*g/(v*v)+sf.tp*HELP.turn+(into?0:Math.abs(S.beta)));if(into)hand*=clamp(1-swing/HELP.steer,0,1)}
+  const into=hand*S.beta<0,most=P.L*mu*g/(v*v)+sf.tp*HELP.turn;
+  if(!HELP.k&&!counter)gas*=1-HELP.push*clamp(Math.abs(hand)/most-1,0,1);
+  hand=Math.sign(hand)*Math.min(Math.abs(hand),most+(into?0:Math.abs(S.beta)));if(into)hand*=clamp(1-swing/HELP.steer,0,1)}
  if(HELP.on&&!HELP.k)gas*=clamp(1-(S.ws-HELP.spin)*2,.25,1);
  const delta=S.delta=clamp(hand*caster>0?Math.sign(hand)*Math.max(Math.abs(hand),Math.abs(caster)):hand+caster,-P.maxSt,P.maxSt);
  const u=Math.max(Math.abs(S.vx),1.5),sgn=S.vx>=0?1:-1,vyf=S.vy+P.a*S.r,vyr=S.vy-P.b*S.r;
@@ -440,7 +445,7 @@ function step(dt,inp){
  // weight transfer: throttle loads the rear, braking loads the front, cornering loads the outside wheels
  S.axF+=(S.ax-S.axF)*Math.min(1,dt*9);S.ayF+=(S.ay-S.ayF)*Math.min(1,dt*9);
  const W0=P.m*g,dN=clamp(P.m*S.axF*P.h/P.L,-.3*W0,.36*W0),bump=1+Math.min(v/12,1)*sf.rough*(8*Math.sin(S.dist*1.9)+6*Math.sin(S.dist*3.1+1));
- const Nf=Math.max(W0*P.b/P.L-dN,60)*bump,Nr=(W0*P.a/P.L+dN)*bump,dY=clamp(P.m*S.ayF*P.h/P.tr*.5,-.45*Nr,.45*Nr);
+ const Nf=Math.max(W0*P.b/P.L-dN,60)*bump,Nr=(W0*P.a/P.L+dN)*bump,dY=clamp(P.m*S.ayF*P.h/P.tr*P.rollR,-.48*Nr,.48*Nr);
  // engine and gearbox: rpm follows the rear wheels, so wheelspin makes the revs flare; the clutch slips below launch revs
  const reverse=S.brk>.5&&S.vx<.6&&inp.thr<.05,ratio=P.gears[S.gear-1],gRpm=(w,k)=>w*P.gears[k-1]*9.549;
  let rpmT=Math.abs(S.wr)*ratio*9.549;const slipClutch=rpmT<P.idle+S.thr*5500;if(slipClutch)rpmT=P.idle+S.thr*5500;
