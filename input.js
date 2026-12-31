@@ -21,7 +21,9 @@ return function makePads({pads,load,save,now}){
  // moving around menus with a pad: d-pad or stick, A to choose, B to go back
  function nav(){let r=null;for(const p of list()){const b=i=>btn(p.buttons[i])>.5,std=p.mapping==='standard',y=std?p.axes[1]||0:0,x=std?p.axes[0]||0:0;
   for(const[k,v]of[['up',std&&(b(12)||y<-.6)],['down',std&&(b(13)||y>.6)],['left',std&&(b(14)||x<-.6)],['right',std&&(b(15)||x>.6)],['ok',std&&b(0)],['back',std&&b(1)]])if(edge(p.index+'n'+k,v))r=k}
-  if(map&&map.menu&&find(map.menu)&&edge('nm',part(map.menu)>.5))r='back';return r}
+  // a wheel that was set up: turn it to change, shift buttons to move, gas to choose, brake or the menu button to go back
+  if(map){let st=0;const s=map.steer,p=find(s);if(p){const x=raw(p,s);if(x!=null){const l=(x-s.mid)/((s.left-s.mid)||1),q=(x-s.mid)/((s.right-s.mid)||1);st=l>q?-l:q}}
+   for(const[k,v]of[['left',st<-.6],['right',st>.6],['up',part(map.up)>.5],['down',part(map.down)>.5],['ok',part(map.gas)>.6],['back',part(map.menu)>.5||part(map.brake)>.6]])if(edge('nw'+k,v))r=k}return r}
  // --- set-up: asks for one control at a time and watches which one moves
  const STEPS=[['left','Turn the wheel (or stick) as far LEFT as you want to turn it, and hold it there.'],['right','Now turn it the same way to the RIGHT, and hold it there.'],['gas','Press the GAS all the way down, hold it, then let go.'],['brake','Press the BRAKE all the way down, hold it, then let go.'],
   ['hb','Press or pull the HANDBRAKE, then let go.',1],['up','Press the button for SHIFT UP.',1],['down','Press the button for SHIFT DOWN.',1],['reset','Press the button for RESET TO TRACK.',1],['menu','Press the button for the PAUSE MENU.',1]];

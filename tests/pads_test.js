@@ -18,6 +18,7 @@ wheel.axes[0]=.9;ped.axes[1]=1;ped.axes[2]=-1;r=P.read();ok('full right, full br
 press(wheel,4,1);ok('shift up once',P.read().ev.up===1&&!P.read().ev.up);press(wheel,4,0);
 // next day: the pedals report 0 until touched, which must not be read as half gas
 wheel.axes=[0,0,0];ped.axes=[0,0,0];P=mk();r=P.read();ok('untouched pedals give no gas '+r.thr+' '+r.brk,r.thr===0&&r.brk===0);ped.axes[1]=1;ok('released pedal',P.read().thr===0);ped.axes[1]=.02;ok('pressed pedal',near(P.read().thr,.47));ok('known now',P.unknown().length===0);
+P.nav();ped.axes[1]=-1;wheel.axes[0]=0;ok('gas chooses in menus',P.nav()==='ok'&&P.nav()===null);wheel.axes[0]=.6;ok('wheel changes a row',P.nav()==='right');
 // one axis for both pedals
 saved={steer:{id:'C',k:'a',i:0,mid:0,left:-1,right:1},gas:{id:'C',k:'a',i:1,rest:0,full:-1},brake:{id:'C',k:'a',i:1,rest:0,full:1}};const C={id:'C',index:0,mapping:'',axes:[0,-1],buttons:b(4)};dev=[C];P=mk();r=P.read();ok('shared axis gas',near(r.thr,1)&&r.brk===0);C.axes[1]=1;r=P.read();ok('shared axis brake',near(r.brk,1)&&r.thr===0);
 // an ordinary gamepad with nothing set up

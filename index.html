@@ -135,6 +135,8 @@ kbd{font:600 12px Barlow,sans-serif;border:1px solid var(--line);border-radius:3
 .cb input{flex:none}
 #panel>*{flex:none}
 #rep .box:has(.menu){max-width:490px}
+@media(min-width:680px){#rep .box:has(.menu.wide){max-width:820px}.menu.wide{max-width:none;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}}
+@media(max-height:540px){#rep .box:has(.menu){padding:12px 16px}#rep h2{font-size:26px}.menu{gap:6px;margin-top:8px}}
 .goRow{position:sticky;bottom:0;background:var(--panel);padding:10px 0;display:flex;gap:8px;flex-wrap:wrap}
 input[type=text]{font:600 15px Barlow,sans-serif;min-height:40px;border-radius:6px;border:1px solid var(--line);background:#20252a;color:var(--ink);padding:0 12px}
 input[type=text]:focus-visible{outline:2px solid var(--y);outline-offset:2px}
@@ -556,7 +558,7 @@ const K={},DRIVE=['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW',
 addEventListener('keydown',e=>{if(/^(SELECT|INPUT|TEXTAREA|SUMMARY)$/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;if(dlgOpen()){menuKey(e);return}if(e.code==='Escape'||e.code==='KeyP'){if((started||CD.on)&&!e.repeat)openMenu();return}
  K[e.code]=1;if(DRIVE.includes(e.code)&&(started||CD.on))usedKeys();if(e.repeat){if(DRIVE.slice(0,5).includes(e.code)&&e.target.tagName!=='BUTTON')e.preventDefault();return}
  if(e.code==='KeyC')toggleCam();if(e.code==='KeyR')playerReset();if(e.code==='KeyI')setInst(!$('inst').classList.contains('open'));if(e.code==='KeyE')manualShift(1);if(e.code==='KeyQ')manualShift(-1);
- if(DRIVE.slice(0,5).includes(e.code)&&e.target.tagName!=='BUTTON')e.preventDefault()});
+ if(DRIVE.slice(0,5).includes(e.code)&&(started||CD.on||e.target.tagName!=='BUTTON')){e.preventDefault();if(e.target.tagName==='BUTTON')R.domElement.focus({preventScroll:true})}});
 addEventListener('keyup',e=>K[e.code]=0);addEventListener('blur',()=>{for(const k in K)K[k]=0});
 // on-screen controls (touch or mouse), and keyboard focus
 const TP={};for(const k of['T','B','H']){const b=$('p'+k),on=e=>{e.preventDefault();TP[k]=1;b.classList.add('on');try{b.setPointerCapture(e.pointerId)}catch(_){}},off=()=>{TP[k]=0;b.classList.remove('on')};
@@ -567,7 +569,10 @@ addEventListener('blur',()=>{for(const k in TP)TP[k]=0;if(started)$('focusHint')
 addEventListener('focus',()=>{$('focusHint').style.display='none'});
 function manualShift(d){if(S.auto){S.auto=false;$('gbox').value='manual'}shift(d)}
 // the driver's own reset: allowed at any time, but that lap no longer counts
-function playerReset(){if(LES.on&&(started||CD.on)){lineUp();return}if(started){addEv('reset','Reset to the track');TR.F.reset=true;TR.F.sec[T.ns]=1}reset()}
+function playerReset(){if(LES.on&&(started||CD.on)){lineUp();return}if(started){addEv('reset','Reset to the track');TR.F.reset=true;TR.F.sec[T.ns]=1}let i=S.idx;if(RACE.on&&started){penalty(3,'reset');for(let k=0;k<60&&RACE.npc.some(o=>Math.hypot(o.s.x-pts[i].x,o.s.z-pts[i].z)<5);k++)i=(i-3+N)%N}reset(i)}
+// time added at the finish: for a reset, and for driving across the inside of a corner
+function penalty(s,why){if(RACE.over||!RACE.me.s)return;RACE.pen+=s;showTip(`+${s} s penalty: ${why}`,`Added at the finish. Total so far: ${RACE.pen} s.`,'bad',4)}
+function trackCut(){const c=inCorner(S.idx);if(c&&inside(c)>0)penalty(2,'cut the corner at '+c.name)}
 const PADS=makePads({pads:()=>navigator.getGamepads?navigator.getGamepads():[],now:()=>performance.now(),load:()=>JSON.parse(localStorage.getItem('ckt-pads')||'null'),save:m=>{try{localStorage.setItem('ckt-pads',JSON.stringify(m))}catch(e){}}});
 const padPrev={};function edge(id,b,pressed){const was=padPrev[id+b];padPrev[id+b]=pressed;return pressed&&!was}
 // ---------- Touch steering slider (analog) ----------
@@ -630,7 +635,7 @@ function timing(prev){const a=prev/N,b=S.idx/N;trainStep();
  if(a>.9&&b<.1){if(T.mid&&T.ns===2){T.sec.push(T.t-T.secStart);const L={n:T.lap,s:T.sec.slice(),t:T.t-T.lapStart,stand:T.lap===1};T.laps.unshift(L);onLap(L);renderLaps()}
   T.lap++;T.lapStart=T.t;T.secStart=T.t;T.sec=[];T.ns=0;T.mid=false;T.cur=[];G.cur=[];TR.lapC={};TR.nb=null;TR.inc=0;TR.F=newF()}}
 const fmt=s=>s==null?'–':`${Math.floor(s/60)}:${(s%60).toFixed(3).padStart(6,'0')}`;
-function renderLaps(){if(!T.laps.length)return;const b=T.best;$('laps').innerHTML=T.laps.slice(0,8).map(L=>`<tr${L===b?' class="best"':L.valid?'':' class="inv" title="Does not count: '+L.why+'"'}><td>${L.n}${L.valid?'':' ✕'}</td>${L.s.map(x=>`<td>${x.toFixed(2)}</td>`).join('')}<td>${fmt(L.t)}</td></tr>`).join('')}
+function renderLaps(){if(!T.laps.length)return;const b=T.best;$('laps').innerHTML=T.laps.slice(0,8).map(L=>`<tr${L===b?' class="best"':L.valid?'':' class="inv" title="Does not count: '+L.why+'"'}><td>${L.lab}${L.valid?'':' ✕'}</td>${L.s.map(x=>`<td>${x.toFixed(2)}</td>`).join('')}<td>${fmt(L.t)}</td></tr>`).join('')}
 function deltaBest(){if(!T.bestTrace||!T.bestTrace.length)return null;const d=S.idx+S.al/SEGL;const tr=T.bestTrace;let lo=0,hi=tr.length-1;
  if(d>tr[hi][0]||T.lap<1)return null;while(hi-lo>1){const m=(lo+hi)>>1;if(tr[m][0]<d)lo=m;else hi=m}return(T.t-T.lapStart)-tr[hi][1]}
 // ---------- Camera ----------
@@ -638,7 +643,7 @@ let camMode=[0,1,2].includes(SET.cam)?SET.cam:0;const camNames=['chase','cockpit
 $('cam').textContent='Camera: '+camNames[camMode];
 function toggleCam(){camMode=(camMode+1)%3;saveSet({cam:camMode});$('cam').textContent='Camera: '+camNames[camMode]}
 // ---------- Track choice ----------
-function setTrack(k,go){if(!Object.hasOwn(TRACKS,k))return;const changed=k!==track;track=k;
+function setTrack(k,go){if(!Object.hasOwn(TRACKS,k))return;const changed=k!==track;if(changed)keepReport();track=k;
  for(const el of document.querySelectorAll('input[name=trk]'))el.checked=el.value===k;$('trk').value=k;if(!changed)return;
  if(!LES.on)try{localStorage.setItem('ckt-track',k)}catch(e){}
  RL.V=null;layTrackSurface();layKerbs();for(const c of CORN)c.surf=surfAt(c.mid/N);mapBase.width=0;skP.fill(0);skG.attributes.position.updateRange.count=-1;skG.attributes.position.needsUpdate=true;skLast[0]=skLast[1]=null;
@@ -649,7 +654,7 @@ $('trkPick').innerHTML='<legend>Track</legend>'+Object.entries(TRACKS).map(([k,t
 $('trkPick').onchange=e=>setTrack(e.target.value);
 $('cam').onclick=toggleCam;$('rst').onclick=()=>{playerReset();R.domElement.focus()};
 // a different track or driver is a new session: laps, incidents and the ghost don't carry over
-function newSession(){Object.assign(T,{t:0,lapStart:0,lap:0,sec:[],secStart:0,ns:0,laps:[],best:null,cur:[],mid:false});Object.assign(TR,{lapC:{},nb:null,pend:null,F:newF(),ev:[],inc:0,tip:'',tipT:-99,cur:-1,off:false,spin:false,surfT:{},lapsDone:[],lastCorners:null});
+function newSession(){Object.assign(T,{t:0,lapStart:0,lap:0,sec:[],secStart:0,ns:0,laps:[],best:null,cur:[],mid:false});Object.assign(TR,{lapC:{},nb:null,pend:null,F:newF(),g0:0,run:0,ev:[],inc:0,tip:'',tipT:-99,cur:-1,off:false,spin:false,surfT:{},lapsDone:[],lastCorners:null});
  G.cur=[];LOG.length=0;hist.length=0;logT=0;loadBest();renderEv();$('laps').innerHTML='<tr><td colspan="5" class="lbl" style="text-align:left">No laps yet</td></tr>';$('iCorners').innerHTML='<tr><td class="lbl">Complete two laps to compare corners</td></tr>'}
 // weather can change in the middle of a session. That lap does not count, and each weather has its own best lap and ghost
 function setWx(v,keep){if(!Object.hasOwn(WX,v))return;$('wx').value=$('sWx').value=v;if(v===wx)return;wx=v;if(!keep)saveSet({wx:v});applyWeather();if(RACE.V)speedPlan();planLine();TR.F.mixed=true;loadBest();T.best=null;renderLaps()}
@@ -703,15 +708,15 @@ const CORN=[];{const turn=i=>{const a=tang[(i-8+N)%N],b=tang[(i+8)%N];return Mat
   CORN[i]={id:i,name:'T'+(i+1),s,e,mid,dir:c[2]<0?'left':'right',surf:surfAt(mid/N),first:i===0}})}
 // flags for the lap being driven: grass seconds off the track, sec[k] true if sector k was not driven cleanly
 function newF(){return{grass:0,wall:false,reset:false,mixed:false,sec:[]}}
-const TR={lapC:{},bestC:{},ev:[],inc:0,tip:'',tipT:-99,cur:-1,off:false,spin:false,surfT:{},lapsDone:[],nb:null,pend:null,F:newF(),savedBest:null};
+const TR={lapC:{},bestC:{},ev:[],inc:0,tip:'',tipT:-99,cur:-1,off:false,spin:false,surfT:{},lapsDone:[],nb:null,pend:null,F:newF(),savedBest:null,g0:0,run:0};
 const G={cur:[],best:null};
 const dkey=()=>encodeURIComponent(SET.driver.trim().toLowerCase());
 const LS=()=>`ckt-best-v3-${dkey()}-${circuit}-${track}-${wx}`; // v3: only clean laps, kept per driver, circuit, track and weather
-function loadBest(){G.best=null;T.bestTrace=null;T.prov=null;TR.bestC={};TR.savedBest=null;try{const d=JSON.parse(localStorage.getItem(LS())||'null');if(d&&d.bc){TR.bestC=d.bc;if(d.g&&d.bt){G.best=d.g;T.bestTrace=d.bt;TR.savedBest=d.t}}}catch(e){}}loadBest();
+function loadBest(){T.lineOld=true;G.best=null;T.bestTrace=null;T.prov=null;TR.bestC={};TR.savedBest=null;try{const d=JSON.parse(localStorage.getItem(LS())||'null');if(d&&d.bc){TR.bestC=d.bc;if(d.g&&d.bt){G.best=d.g;T.bestTrace=d.bt;TR.savedBest=d.t}}}catch(e){}}loadBest();
 function inCorner(i){for(const c of CORN)if(i>=c.s&&i<=c.e)return c;return null}
 // the corner an incident belongs to: the one the kart is in, or the one it has just left
 function cornerRec(){const c=inCorner(S.idx)||CORN.filter(c=>S.idx>c.e&&S.idx-c.e<34/SEGL).pop();return c?TR.lapC[c.id]:null}
-function addEv(type,txt){const c=inCorner(S.idx),rec=cornerRec();if(rec)rec[type]=true;if(LES.run)LES.run[type]=(LES.run[type]||0)+1;TR.ev.unshift({t:T.t,lap:T.lap,type,txt:txt+(c?' at '+c.name:' on '+SURF[S.surf].n.toLowerCase())});TR.inc++;if(TR.ev.length>400)TR.ev.pop();renderEv();
+function addEv(type,txt){const c=inCorner(S.idx),rec=cornerRec();if(rec)rec[type]=true;if(LES.run&&type!=='off')LES.run[type]=(LES.run[type]||0)+1;TR.ev.unshift({t:T.t,lap:T.lap,type,txt:txt+(c?' at '+c.name:' on '+SURF[S.surf].n.toLowerCase())});TR.inc++;if(TR.ev.length>400)TR.ev.pop();renderEv();
  if(type!=='reset')PADS.rumble(type==='off'?.35:.9,type==='off'?160:260)}
 const inside=c=>S.lat*(c.dir==='right'?1:-1);
 function trainStep(){const v=Math.hypot(S.vx,S.vy),c=inCorner(S.idx),h=1/240;
@@ -725,7 +730,7 @@ function trainStep(){const v=Math.hypot(S.vx,S.vy),c=inCorner(S.idx),h=1/240;
  if(prev>=0&&TR.cur!==prev){const r=TR.lapC[prev];TR.nb=null;if(r&&!r.tout&&S.idx>CORN[prev].mid){r.tout=T.t;r.vout=v;r.lout=inside(CORN[prev]);TR.pend={r,c:CORN[prev],at:T.t+.7}}}
  if(TR.pend&&T.t>TR.pend.at){cornerTip(TR.pend);TR.pend=null}
  // incidents
- const off=S.surf==='grass';if(off){TR.F.grass+=h;if(TR.F.grass>.3)TR.F.sec[T.ns]=1;if(!TR.off)addEv('off','Off track')}TR.off=off;
+ const off=S.surf==='grass';if(off){TR.F.grass+=h;if(TR.F.grass>.3)TR.F.sec[T.ns]=1;TR.g0+=h;if(!TR.off&&TR.g0>.15){TR.off=true;addEv('off','Off track');if(RACE.on)trackCut()}}else{TR.off=false;TR.g0=0}
  if(S.hit>1.5){addEv('wall','Hit the '+(barAt(S.idx,S.lat)<FENCE-.35?'tyre wall':'fence')+' at '+Math.round(Math.hypot(v,S.hit)*3.6)+' km/h');TR.F.wall=true;TR.F.sec[T.ns]=1}S.hit=0;
  const t=tang[S.idx],ang=Math.abs(Math.atan2(Math.sin(S.psi-Math.atan2(t.x,t.z)),Math.cos(S.psi-Math.atan2(t.x,t.z))));
  const spin=ang>1.75&&v>2;if(spin&&!TR.spin)addEv('spin','Spin');TR.spin=spin;if(LES.run)lessonStep(h,v)}
@@ -737,12 +742,12 @@ function cornerTip({r,c}){if(RACE.on||SET.tips==='off'||(LES.on&&LES.get().kind!
  else if(b&&x.ct<b.ct-.05)showTip(`${c.name}  ${signed(x.ct-b.ct)} s`,'Your best through here so far.','good',2.5)}
 function onLap(L){const F=TR.F,first=c=>L.stand&&c.first;L.why=F.wall?'hit a barrier':F.grass>.3?'off the track':F.reset?'reset':F.mixed?'weather changed':'';L.valid=!L.why;L.secOff=[0,1,2].map(k=>!!F.sec[k]||F.mixed);L.wx=wx;L.inc=TR.inc;L.path=G.cur;
  L.corners=CORN.flatMap(c=>{const q=TR.lapC[c.id];if(!q||!q.tout)return[];const p=c.id&&TR.lapC[c.id-1],x={...cornerDone(q),id:c.id,after:p&&!COACH.clean(p)?'T'+c.id:''},b=TR.bestC[c.id];x.loss=b?x.ct-b.ct:0;x.d=first(c)?null:COACH.diagnose(x,b);return[x]});
- TR.lapsDone.push(L);if(TR.lapsDone.length>30)TR.lapsDone[TR.lapsDone.length-31].path=null;
+ L.uid=TR.lapsDone.length+1;L.lab=TR.run>1?TR.run+'.'+L.n:''+L.n;TR.lapsDone.push(L);if(TR.lapsDone.length>30)TR.lapsDone[TR.lapsDone.length-31].path=null;
  const same=TR.lapsDone.filter(l=>l.wx===wx),pool=same.filter(l=>l.valid);T.best=(pool.length?pool:same).reduce((a,b)=>b.t<a.t?b:a);
  for(const x of L.corners)if(!first(CORN[x.id])&&!F.mixed&&COACH.clean(x)&&(!TR.bestC[x.id]||x.ct<TR.bestC[x.id].ct)){const{ct,vin,vmin,vout,brk,thr,coast,slip,lin,lmid,lout,bout}=x;TR.bestC[x.id]={ct,vin,vmin,vout,brk,thr,coast,slip,lin,lmid,lout,bout}}
  // The ghost and the time difference follow the best clean lap. Until there is one, the quickest lap of this session stands in; it is not saved.
  const rec=L.valid&&(!TR.savedBest||L.t<TR.savedBest),half=(_,i)=>i%2===0;
- if(rec||(!TR.savedBest&&(!T.prov||L.t<T.prov))&&!F.mixed&&!F.reset){G.best=G.cur.filter(half).map(p=>p.map(v=>+v.toFixed(3)));T.bestTrace=T.cur.filter(half);if(rec)TR.savedBest=L.t;else T.prov=L.t}
+ if(rec||(!TR.savedBest&&(!T.prov||L.t<T.prov))&&!F.mixed&&!F.reset){G.best=G.cur.filter(half).map(p=>p.map(v=>+v.toFixed(3)));T.bestTrace=T.cur.filter(half);if(rec){TR.savedBest=L.t;T.lineOld=true}else T.prov=L.t}
  if(!LES.on||LES.get().kind==='laps')try{localStorage.setItem(LS(),JSON.stringify(TR.savedBest?{t:TR.savedBest,g:G.best,bt:T.bestTrace,bc:TR.bestC}:{bc:TR.bestC}))}catch(e){}
  const bad=x=>!L.valid&&COACH.incident(x)?1:0,worst=L.corners.filter(x=>x.d&&x.d.code!=='after').sort((a,b)=>bad(b)-bad(a)||b.loss-a.loss)[0],w=worst?`${CORN[worst.id].name}${worst.loss>.05?' '+signed(worst.loss)+' s':''}: ${COACH.say(worst.d)}`:'',nl=LES.run?null:`Lap ${L.n}: ${fmt(L.t)}`;
  const head=!L.valid?`Lap ${L.n}: ${fmt(L.t)} does not count (${L.why})`:rec?`Lap ${L.n}: ${fmt(L.t)}, your best clean lap`:`Lap ${L.n}: ${fmt(L.t)}, ${signed(L.t-TR.savedBest)} s`;
@@ -789,11 +794,11 @@ function trainUI(del,kmh){if(!$('inst').classList.contains('open'))return;const 
 // session report
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // the worst corner drawn from above: this pass against the best clean lap, with the speed of both underneath
-function cornerFig(x){const c=x.c,L=TR.lapsDone.find(l=>l.n===x.main.lap&&l.path&&l.wx===wx);if(!L||!G.best)return '';const lo=Math.max(0,c.s-22),hi=Math.min(N-1,c.e+22),n=v=>v.toFixed(1);
+function cornerFig(x){const c=x.c,L=TR.lapsDone.find(l=>l.uid===x.main.lap&&l.path&&l.wx===wx);if(!L||!G.best)return '';const lo=Math.max(0,c.s-22),hi=Math.min(N-1,c.e+22),n=v=>v.toFixed(1);
  const take=P=>{const o=[];let i=lo;for(const p of P){const q=nearestIdx(p[1],p[2])[0];if(q>=lo&&q<=hi&&q>=i-3){o.push([-p[1],-p[2],q,p[4]]);i=q}}return o},A=take(L.path),B=take(G.best);if(A.length<4||B.length<4)return '';
  const E=[-1,1].map(s=>{const o=[];for(let i=lo;i<=hi;i+=2){const[a,b]=offPt(i,s*W/2);o.push([-a,-b])}return o}),all=[...E[0],...E[1],...A,...B],x0=Math.min(...all.map(p=>p[0])),x1=Math.max(...all.map(p=>p[0])),y0=Math.min(...all.map(p=>p[1])),y1=Math.max(...all.map(p=>p[1])),k=Math.min(300/(x1-x0||1),200/(y1-y0||1)),ox=170-(x0+x1)/2*k,oy=115-(y0+y1)/2*k;
  const pl=(P,col,w,d='')=>`<polyline fill="none" stroke="${col}" stroke-width="${w}" ${d} points="${P.map(p=>n(p[0]*k+ox)+','+n(p[1]*k+oy)).join(' ')}"/>`,vm=Math.max(...A.map(p=>p[3]),...B.map(p=>p[3])),sp=(P,col,d='')=>`<polyline fill="none" stroke="${col}" stroke-width="2.5" ${d} points="${P.map(p=>n(370+(p[2]-lo)/(hi-lo)*300)+','+n(205-p[3]/vm*165)).join(' ')}"/>`;
- return`<h3 style="margin-top:14px">${c.name}: lap ${L.n} against your best lap</h3><svg class="fig" viewBox="0 0 690 235" role="img" aria-label="Your line and speed through ${c.name} against your best lap">${pl(E[0],'#5b6168',3)}${pl(E[1],'#5b6168',3)}${pl(B,'#4db8ff',2.5,'stroke-dasharray="7 4"')}${pl(A,'#ffd400',2.5)}<circle cx="${n(A[0][0]*k+ox)}" cy="${n(A[0][1]*k+oy)}" r="5" fill="#ffd400"/>${sp(B,'#4db8ff','stroke-dasharray="7 4"')}${sp(A,'#ffd400')}<g fill="#c9d1d6" font-size="14" font-family="Barlow,sans-serif"><text x="370" y="24">Speed (top ${Math.round(vm)} km/h)</text><text x="370" y="226">Into the corner</text><text x="670" y="226" text-anchor="end">Out</text><text x="12" y="226" fill="#ffd400">Lap ${L.n}</text><text x="70" y="226" fill="#4db8ff">Best lap (dashed)</text></g></svg>`}
+ return`<h3 style="margin-top:14px">${c.name}: lap ${L.lab} against your best lap</h3><svg class="fig" viewBox="0 0 690 235" role="img" aria-label="Your line and speed through ${c.name} against your best lap">${pl(E[0],'#5b6168',3)}${pl(E[1],'#5b6168',3)}${pl(B,'#4db8ff',2.5,'stroke-dasharray="7 4"')}${pl(A,'#ffd400',2.5)}<circle cx="${n(A[0][0]*k+ox)}" cy="${n(A[0][1]*k+oy)}" r="5" fill="#ffd400"/>${sp(B,'#4db8ff','stroke-dasharray="7 4"')}${sp(A,'#ffd400')}<g fill="#c9d1d6" font-size="14" font-family="Barlow,sans-serif"><text x="370" y="24">Speed (top ${Math.round(vm)} km/h)</text><text x="370" y="226">Into the corner</text><text x="670" y="226" text-anchor="end">Out</text><text x="12" y="226" fill="#ffd400">Lap ${L.lab}</text><text x="70" y="226" fill="#4db8ff">Best lap (dashed)</text></g></svg>`}
 function buildReport(){const all=TR.lapsDone,L=all.filter(l=>l.wx===wx),q=COACH.review(L,TR.bestC,CORN),n=q.n,other=all.length-n,{best,quick,avg,sd,theo,cs,work}=q;
  const cnt=t=>TR.ev.filter(e=>e.type===t).length,tot=Object.values(TR.surfT).reduce((a,b)=>a+b,0)||1,tips=[],P=LES.prog,done=LESSONS.list.filter(l=>P[l.id]),gold=done.filter(l=>P[l.id].gold).length;
  work.forEach(x=>tips.push(`${x.c.name} (${x.c.surf}, ${x.c.dir}): losing ${x.loss.toFixed(2)} s a lap. ${COACH.say(x.main.d)}${x.main.n>1?` Seen on ${x.main.n} of ${x.n} passes.`:''}`));
@@ -807,44 +812,53 @@ function buildReport(){const all=TR.lapsDone,L=all.filter(l=>l.wx===wx),q=COACH.
  const html=`<h2 id="repT">Session report${who?': '+esc(who):''}</h2><div class="lbl">${new Date().toLocaleString()} · ${info} · ${n} timed lap${n===1?'':'s'}, ${q.nGood} clean · ${fmt(T.t).slice(0,-4)} driven</div>
  <div class="kpis">${k('Best clean lap',fmt(best))}${best!==quick?k('Quickest, any lap',fmt(quick)):''}${k('Average lap',fmt(avg))}${k('Consistency',sd==null?'–':'±'+sd.toFixed(2)+' s')}${k('Best sectors together',fmt(theo))}${k('Off tracks',cnt('off'))}${k('Spins',cnt('spin'))}${k('Wall hits',cnt('wall'))}${RACE.on||cnt('kart')?k('Kart contacts',cnt('kart')):''}${k('Lessons passed',`${done.length} of ${LESSONS.list.length}`)}</div>
  <h3>What to work on</h3><ol>${tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>${work.length?cornerFig(work[0]):''}
- <h3 style="margin-top:14px">Laps</h3><div class="scroll"><table><thead><tr><th>Lap</th><th>S1</th><th>S2</th><th>S3</th><th>Time</th><th>Gap</th><th>Incidents</th><th></th></tr></thead><tbody>${L.map(l=>`<tr class="${l.t===best?'best':l.valid?'':'inv'}"><td>${l.n}</td>${l.s.map(x=>`<td>${x.toFixed(2)}</td>`).join('')}<td>${fmt(l.t)}</td><td>${best==null?'–':l.t===best?'':signed(l.t-best)}</td><td>${l.inc}</td><td style="text-align:left">${lapNote(l)}</td></tr>`).join('')||'<tr><td colspan="8" class="lbl">No timed laps</td></tr>'}</tbody></table></div>
+ <h3 style="margin-top:14px">Laps</h3><div class="scroll"><table><thead><tr><th>Lap</th><th>S1</th><th>S2</th><th>S3</th><th>Time</th><th>Gap</th><th>Incidents</th><th></th></tr></thead><tbody>${L.map(l=>`<tr class="${l.t===best?'best':l.valid?'':'inv'}"><td>${l.lab}</td>${l.s.map(x=>`<td>${x.toFixed(2)}</td>`).join('')}<td>${fmt(l.t)}</td><td>${best==null?'–':l.t===best?'':signed(l.t-best)}</td><td>${l.inc}</td><td style="text-align:left">${lapNote(l)}</td></tr>`).join('')||'<tr><td colspan="8" class="lbl">No timed laps</td></tr>'}</tbody></table></div>
  <h3 style="margin-top:14px">Corners</h3><div class="scroll"><table><thead><tr><th>Corner</th><th>Surface</th><th>Best time</th><th>Best min speed</th><th>Avg loss</th><th style="text-align:left">What costs the most</th></tr></thead><tbody>${cs.map(x=>`<tr><td>${x.c.name} ${x.c.dir}</td><td>${x.c.surf}</td><td>${x.b?x.b.ct.toFixed(2)+' s':'–'}</td><td>${x.b?Math.round(x.b.vmin*3.6)+' km/h':'–'}</td><td>${x.loss>.005?'+'+x.loss.toFixed(2)+' s':'–'}</td><td style="white-space:normal;text-align:left;min-width:220px">${esc(issue(x))}</td></tr>`).join('')}</tbody></table></div><div class="lbl" style="margin-top:6px">${note}</div>
  <h3 style="margin-top:14px">Time on each surface</h3><div>${Object.entries(TR.surfT).map(([s,t])=>`${SURF[s].n}: ${Math.round(t/tot*100)}%`).join(' · ')}</div>
  <div class="row" style="margin-top:16px"><button class="pri" id="repCopy">Copy report</button><button id="repClose">Close</button></div><div id="repMsg" class="lbl" role="status"></div>`;
- const text=`Cross kart session report${who?': '+who:''}\n${info.replace(/ · /g,', ')}, driving help: ${HELP.on?'on':'off'}\n${n} laps (${q.nGood} clean), best clean ${fmt(best)}, quickest ${fmt(quick)}, average ${fmt(avg)}, sd ${sd==null?'-':sd.toFixed(2)}, best sectors together ${fmt(theo)}\nOff tracks ${cnt('off')}, spins ${cnt('spin')}, wall hits ${cnt('wall')}, kart contacts ${cnt('kart')}\nLessons passed ${done.length} of ${LESSONS.list.length}, gold ${gold}\n\nWork on:\n${tips.map(t=>'- '+t).join('\n')}\n\nLaps:\n${L.map(l=>`${l.n}: ${fmt(l.t)} (${l.s.map(x=>x.toFixed(2)).join(' / ')})${lapNote(l)?' '+lapNote(l):''}`).join('\n')}\n\nCorners:\n${cs.map(x=>`${x.c.name} ${x.c.surf}: best ${x.b?x.b.ct.toFixed(2):'-'} s, avg loss ${x.loss.toFixed(2)} s, ${issue(x)}`).join('\n')}`;
+ const text=`Cross kart session report${who?': '+who:''}\n${info.replace(/ · /g,', ')}, driving help: ${HELP.on?'on':'off'}\n${n} laps (${q.nGood} clean), best clean ${fmt(best)}, quickest ${fmt(quick)}, average ${fmt(avg)}, sd ${sd==null?'-':sd.toFixed(2)}, best sectors together ${fmt(theo)}\nOff tracks ${cnt('off')}, spins ${cnt('spin')}, wall hits ${cnt('wall')}, kart contacts ${cnt('kart')}\nLessons passed ${done.length} of ${LESSONS.list.length}, gold ${gold}\n\nWork on:\n${tips.map(t=>'- '+t).join('\n')}\n\nLaps:\n${L.map(l=>`${l.lab}: ${fmt(l.t)} (${l.s.map(x=>x.toFixed(2)).join(' / ')})${lapNote(l)?' '+lapNote(l):''}`).join('\n')}\n\nCorners:\n${cs.map(x=>`${x.c.name} ${x.c.surf}: best ${x.b?x.b.ct.toFixed(2):'-'} s, avg loss ${x.loss.toFixed(2)} s, ${issue(x)}`).join('\n')}`;
  return{html,text}}
 const WXN={dry:'Dry',damp:'Damp',wet:'Wet',storm:'Heavy rain'};
-function openReport(){const q=buildReport();openDlg(q.html);$('repClose').onclick=closeDlg;$('repClose').focus();$('repBox').scrollTop=0;
+// reports of sessions that ended because the track, lesson or driver changed; kept while the page is open
+const OLD=[];function keepReport(){if(TR.lapsDone.length&&!LES.on){OLD.unshift({n:`${TRACKS[track].n}, ${TR.lapsDone.length} lap${TR.lapsDone.length>1?'s':''}, ${new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`,...buildReport()});OLD.length=Math.min(OLD.length,8)}}
+function openReport(old){const q=OLD[old]||buildReport();openDlg((OLD.length?`<div class="row" style="margin-bottom:8px"><label class="lbl" for="repOld">Show</label><select id="repOld"><option value="">This session</option>${OLD.map((o,i)=>`<option value="${i}"${i===old?' selected':''}>${esc(o.n)}</option>`).join('')}</select></div>`:'')+q.html);if(OLD.length)$('repOld').onchange=e=>openReport(e.target.value===''?null:+e.target.value);$('repClose').onclick=closeDlg;$('repClose').focus();$('repBox').scrollTop=0;
  $('repCopy').onclick=async()=>{try{await navigator.clipboard.writeText(q.text);$('repMsg').textContent='Report copied.'}catch(e){$('repMsg').textContent='Clipboard is blocked here.'}}}
-$('repBtn').onclick=openReport;
+$('repBtn').onclick=()=>openReport();
 $('rep').addEventListener('click',e=>{if(e.target.id==='rep')closeDlg()});
 // ---------- Dialogs and the pause menu ----------
 // One menu for everything: drawn as a page dialog, and on a panel in front of the driver in a headset. Keyboard, mouse, gamepad and VR controllers all work it.
-const dlgOpen=()=>$('rep').classList.contains('open'),paused=()=>dlgOpen()&&!(RACE.on&&RACE.over);
+const dlgOpen=()=>$('rep').classList.contains('open'),paused=()=>dlgOpen()&&!raceDlg;let raceDlg=false;
 const MENU={on:false,page:null,title:'',lines:[],items:[],i:0};
-function openDlg(html){$('repBox').innerHTML=html;$('rep').classList.add('open');$('app').inert=true;for(const k in K)K[k]=0;for(const k in TP)TP[k]=0;MENU.on=false;PADS.nav();xrNav();vrPanel()}
-function closeDlg(){if(!dlgOpen())return;$('rep').classList.remove('open');$('app').inert=false;MENU.on=false;PADS.cancel();PADS.read();vrPanel();if($('start').hidden)R.domElement.focus({preventScroll:true})}
+function openDlg(html,race){raceDlg=!!race;$('repBox').innerHTML=html;$('rep').classList.add('open');$('app').inert=true;for(const k in K)K[k]=0;for(const k in TP)TP[k]=0;MENU.on=false;PADS.nav();xrNav();vrPanel()}
+function closeDlg(){if(!dlgOpen())return;$('rep').classList.remove('open');$('app').inert=false;MENU.on=false;MENU.D=null;raceDlg=false;PADS.cancel();PADS.read();primeXR();vrPanel();if($('start').hidden)R.domElement.focus({preventScroll:true})}
+// a button still held down from choosing in a menu must not count again as a press while driving
+function primeXR(){const s=R.xr.getSession&&R.xr.getSession();if(s)for(const q of s.inputSources)if(q.gamepad&&q.handedness==='right')edge('xr',5,!!q.gamepad.buttons[5]?.pressed)}
 const cyc=(a,v,d)=>a[(a.indexOf(v)+d+a.length)%a.length];
-function mainMenu(){const vr=R.xr.isPresenting,mode=modeNow(),it=[{l:'Resume',go:closeDlg},{l:LES.on?'Restart lesson':RACE.on?'Restart race':'New start from the lights',go(){closeDlg();lineUp()}}];
- if(!LES.on)it.push({l:'Reset to the track',go(){closeDlg();playerReset()}});
- it.push({l:'Session',v:{solo:'Solo practice',race:'Race',lessons:'Lessons'}[mode],step:d=>setMode(cyc(['solo','race','lessons'],mode,d))});
- if(LES.on)it.push({l:'Lesson',v:LES.get().n,step:d=>setLesson(cyc(LESSONS.list.map(l=>l.id),LES.id,d))});
- else it.push({l:'Track',v:TRACKS[track].n,step:d=>setTrack(cyc(Object.keys(TRACKS),track,d),true)},{l:'Weather',v:WXN[wx],step:d=>setWx(cyc(Object.keys(WXN),wx,d))});
- if(RACE.on)it.push({l:'Opponents',v:LEVELS[RACE.level].n,step:d=>{setRace({level:cyc(Object.keys(LEVELS),RACE.level,d)})}});
+function mainMenu(){const vr=R.xr.isPresenting,D=MENU.D=MENU.D||{mode:modeNow(),track:LES.prev?LES.prev.track:track,wx:LES.prev?LES.prev.wx:wx,level:RACE.level,les:LES.id},was={mode:modeNow(),track:LES.prev?LES.prev.track:track,wx:LES.prev?LES.prev.wx:wx,level:RACE.level,les:LES.id};
+ // choices wait until they are confirmed, so stepping past an option never throws a session away
+ const les=D.mode==='lessons',fresh=D.mode!==was.mode||(!les&&D.track!==was.track)||(les&&D.les!==was.les)||(D.mode==='race'&&D.level!==was.level),wet=!les&&D.wx!==was.wx,apply=()=>{closeDlg();if(!fresh){setWx(D.wx);return}
+  started=false;CD.on=false;RACE.level=D.level;if(D.mode!==was.mode)setMode(D.mode);if(!les){setTrack(D.track);setWx(D.wx)}LES.id=D.les;lesList();syncRace();lineUp()};
+ const it=[fresh||wet?{l:fresh?'Start with these choices':'Change the weather and resume',go:apply}:{l:'Resume',go:closeDlg},...(fresh||wet?[{l:'Keep driving as before',go:closeDlg}]:[]),{l:LES.on?'Restart lesson':RACE.on?'Restart race':'New start from the lights',go(){closeDlg();lineUp()}}];
+ const mode=D.mode;if(!LES.on)it.push({l:'Reset to the track',go(){closeDlg();playerReset()}});
+ it.push({l:'Session',v:{solo:'Solo practice',race:'Race',lessons:'Lessons'}[mode],step:d=>{D.mode=cyc(['solo','race','lessons'],mode,d)}});
+ if(les)it.push({l:'Lesson',v:LESSONS.get(D.les).n,step:d=>{D.les=cyc(LESSONS.list.map(l=>l.id),D.les,d)}});
+ else it.push({l:'Track',v:TRACKS[D.track].n,step:d=>{D.track=cyc(Object.keys(TRACKS),D.track,d)}},{l:'Weather',v:WXN[D.wx],step:d=>{D.wx=cyc(Object.keys(WXN),D.wx,d)}});
+ if(mode==='race')it.push({l:'Opponents',v:LEVELS[D.level].n,step:d=>{D.level=cyc(Object.keys(LEVELS),D.level,d)}});
  it.push({l:'Driving help',v:HELP.on?'On':'Off',step:()=>setHelp(!HELP.on)},{l:'Racing line',v:SET.line==='on'?'On':'Off',step:()=>setLine(SET.line==='on'?'off':'on')});
  if(vr)it.push({l:'Centre the view',go(){closeDlg();recentre()}},{l:'Leave VR',go(){closeDlg();R.xr.getSession().end()}});
- else it.push({l:'Session report',go:openReport},{l:'Set up wheel or pad',go:openPads},{l:'Main menu',go:toStart});
- const last=T.laps[0],lines=[];if(last)lines.push(`Last lap ${fmt(last.t)}${last.valid?'':' (does not count: '+last.why+')'}`);if(TR.savedBest)lines.push(`Best clean lap ${fmt(TR.savedBest)}`);if(TR.tip&&vr)lines.push(TR.tip);
+ else it.push({l:'Session report',go:()=>openReport()},{l:'Set up wheel or pad',go:openPads},{l:'Main menu',go:toStart});
+ const last=T.laps[0],lines=[];if(fresh)lines.push('This begins a new session.'+(TR.lapsDone.length?' The report of this one is kept under Session report until you close the game.':''));if(last)lines.push(`Last lap ${fmt(last.t)}${last.valid?'':' (does not count: '+last.why+')'}`);if(TR.savedBest)lines.push(`Best clean lap ${fmt(TR.savedBest)}`);if(TR.tip&&vr)lines.push(TR.tip);
  return{title:'Paused',lines,items:it}}
 function showMenu(page){const i=MENU.page===page&&MENU.on?MENU.i:0;MENU.page=page;const m=page();Object.assign(MENU,{title:m.title,lines:m.lines,items:m.items,i:Math.min(i,m.items.length-1)});
- openDlg(`<h2 id="repT">${esc(m.title)}</h2>${m.html||m.lines.map(l=>`<p style="margin:4px 0">${esc(l)}</p>`).join('')}<div class="menu">${m.items.map((q,j)=>q.step?`<div class="mi" data-i="${j}"><span>${q.l}</span><button data-d="-1" aria-label="${q.l}: previous">◀</button><b aria-live="polite">${esc(q.v)}</b><button data-d="1" aria-label="${q.l}: next">▶</button></div>`:`<button data-i="${j}"${j?'':' class="pri"'}>${q.l}</button>`).join('')}</div>`);MENU.on=true;
- for(const e of $('repBox').querySelectorAll('[data-i]')){const j=+e.dataset.i;if(MENU.items[j].step)for(const b of e.querySelectorAll('button'))b.onclick=()=>{MENU.i=j;MENU.d=+b.dataset.d;MENU.items[j].step(MENU.d);if(MENU.on)showMenu(MENU.page)};else e.onclick=()=>MENU.items[j].go()}menuFocus();vrPanel()}
+ openDlg(`<h2 id="repT">${esc(m.title)}</h2>${m.html||m.lines.map(l=>`<p style="margin:4px 0">${esc(l)}</p>`).join('')}<div class="menu${m.items.length>6?' wide':''}">${m.items.map((q,j)=>q.step?`<div class="mi" data-i="${j}"><span>${q.l}</span><button data-d="-1" aria-label="${q.l}: previous">◀</button><b aria-live="polite">${esc(q.v)}</b><button data-d="1" aria-label="${q.l}: next">▶</button></div>`:`<button data-i="${j}"${j?'':' class="pri"'}>${q.l}</button>`).join('')}</div>`);MENU.on=true;
+ for(const e of $('repBox').querySelectorAll('[data-i]')){const j=+e.dataset.i;if(MENU.items[j].step)for(const b of e.querySelectorAll('button'))b.onclick=()=>{MENU.i=j;MENU.d=+b.dataset.d;stepRow()};else e.onclick=()=>MENU.items[j].go()}menuFocus();vrPanel()}
 function menuFocus(){for(const e of $('repBox').querySelectorAll('[data-i]')){const on=+e.dataset.i===MENU.i;e.classList.toggle('cur',on);if(on){const b=e.tagName==='BUTTON'?e:e.querySelector(`[data-d="${MENU.d||1}"]`);b.focus({preventScroll:true});b.scrollIntoView({block:'nearest'})}}}
-const openMenu=()=>{if((started||CD.on)&&!dlgOpen())showMenu(mainMenu)};
+const openMenu=()=>{if((started||CD.on)&&!dlgOpen()){MENU.D=null;showMenu(mainMenu)}};
 // up, down, left, right, ok, back
 function menuNav(k){if(!MENU.on){const b=[...$('repBox').querySelectorAll('button:not(:disabled)')],i=b.indexOf(document.activeElement);if(k==='back')closeDlg();else if(k==='ok')(b[i]||b[0]||{click(){}}).click();else if(b.length)b[(i+(k==='up'||k==='left'?-1:1)+b.length)%b.length].focus();return}
- const n=MENU.items.length,q=MENU.items[MENU.i];if(k==='up'||k==='down'){MENU.i=(MENU.i+(k==='up'?n-1:1))%n;menuFocus();vrPanel()}else if(k==='back')MENU.items[0].go();else if(k==='ok'&&q.go)q.go();else if(q.step){MENU.d=k==='left'?-1:1;q.step(MENU.d);if(MENU.on)showMenu(MENU.page)}}
-function menuKey(e){if(e.code==='Escape'){e.preventDefault();if(!e.repeat)menuNav('back')}else if(MENU.on){const k={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[e.code]||(e.code==='KeyP'&&!e.repeat?'back':0);if(k){e.preventDefault();menuNav(k)}}}
+ const n=MENU.items.length,q=MENU.items[MENU.i];if(k==='up'||k==='down'){MENU.i=(MENU.i+(k==='up'?n-1:1))%n;menuFocus();vrPanel()}else if(k==='back')MENU.items[0].go();else if(k==='ok'&&q.go)q.go();else if(q.step){MENU.d=k==='left'?-1:1;stepRow()}}
+function stepRow(){const l=MENU.items[MENU.i].l;MENU.items[MENU.i].step(MENU.d);if(!MENU.on)return;const n=MENU.page().items.findIndex(q=>q.l===l);if(n>=0)MENU.i=n;showMenu(MENU.page)}
+function menuKey(e){if(raceDlg&&DRIVE.slice(0,5).includes(e.code)&&!MENU.on&&e.target.tagName!=='BUTTON')e.preventDefault();if(e.code==='Escape'){e.preventDefault();if(!e.repeat)menuNav('back')}else if(MENU.on){const k={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[e.code]||(e.code==='KeyP'&&!e.repeat?'back':0);if(k){e.preventDefault();menuNav(k)}}}
 function dlgTick(){if(PADS.W.on||PADS.W.done&&$('padStep')){PADS.tick();padsUI();return}const k=PADS.nav()||xrNav();if(k)menuNav(k)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!RACE.over)openMenu()});
 $('menuBtn').onclick=openMenu;
@@ -876,17 +890,21 @@ function effects(dt,sn,cs){const v=Math.hypot(S.vx,S.vy);if(v<1.5)return;const w
   if(Math.random()<rate*dt*60*(GFX.airOn()?1.3:.5)){const c=S.surf==='grass'?[.42,.4,.27]:sf.dust;
    if(!loose||(S.surf!=='mud'&&S.surf!=='grass'&&wet<.5)||(S.surf==='grass'&&wet<.3))emit(DUST,x,y+.4,z,(Math.random()-.5)*1.5-sn*v*.15,.6+Math.random(),(Math.random()-.5)*1.5-cs*v*.15,2.2,loose?c.map(k=>k*1.1):[.75,.75,.75])}}}
 // ---------- Racing line on the road ----------
-// Green: your speed is fine there. Yellow and red: you are faster now than a quick lap is at that spot, so slow down before you reach it.
+// Green: keep going. Yellow: braking point coming up. Red: brake now to reach the next slow spot at the right speed.
+// The right speed is that of your own best clean lap, or a plan for the grip there until you have one.
 const RL={m:null,V:null};
-function planLine(){racingLine();RL.V=planV(LEVELS.pro.g)}
+function planLine(){racingLine();T.lineOld=false;const V=RL.V=planV(.8);if(!TR.savedBest||!G.best)return;const own=new Float32Array(N);for(const p of G.best)own[nearestIdx(p[1],p[2])[0]]=p[4]/3.6;
+ let a=own.findIndex(v=>v>0);if(a<0)return;for(let k=1,i=a;k<=N;k++){const j=(a+k)%N;if(!own[j])continue;const n=(j-i+N)%N||N;for(let q=1;q<n;q++)V[(i+q)%N]=own[i]+(own[j]-own[i])*q/n;V[j]=own[j];i=j}
+ for(let i=0;i<M(25);i++)V[i]=Math.max(V[i],own[(N-1)]||0)} // a best lap from a standing start is slow over the first metres; that is not a corner
 {const pos=new Float32Array((N+1)*6),ix=[];for(let i=0;i<N;i++){const a=i*2;ix.push(a,a+1,a+2,a+1,a+3,a+2)}for(let i=0;i<60;i++){const a=i*2;ix.push(a,a+1,a+2,a+1,a+3,a+2)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array((N+1)*6),3));g.setIndex(ix);
  RL.m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.62,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5}));RL.m.frustumCulled=false;RL.m.visible=false;scene.add(RL.m)}
 const roadY=(k,lat,x,z)=>{const s=lat/(W/2);return heightAt(k,lat,x,z)+.045-s**4*.05+(1-s*s)*.04};
 function layLine(){planLine();const p=RL.m.geometry.attributes.position;for(let i=0;i<=N;i++){const k=i%N;for(const s of[0,1]){const lat=LINE[k]+(s?.2:-.2),[x,z]=offPt(k,lat);p.setXYZ(i*2+s,x,roadY(k,lat,x,z),z)}}p.needsUpdate=true}
-function drawLine(){const on=SET.line==='on'&&(started||CD.on)&&!(LES.on&&/box|brake/.test(LES.get().kind));RL.m.visible=on;if(!on)return;if(!RL.laid){RL.laid=true;layLine()}if(!RL.V)planLine();
+function drawLine(){const on=SET.line==='on'&&(started||CD.on)&&!(LES.on&&/box|brake/.test(LES.get().kind));RL.m.visible=on;if(!on)return;if(!RL.laid){RL.laid=true;layLine()}if(!RL.V||T.lineOld)planLine();
  const v=Math.max(0,S.vx),c=RL.m.geometry.attributes.color,n=Math.min(58,Math.round((22+v*2.2)/SEGL)),cb=SET.col==='cb';RL.m.geometry.setDrawRange(S.idx*6+12,n*6);
- for(let j=0;j<=n+3;j++){const i=S.idx+j,k=i%N,x=v/RL.V[k],q=x>1.12?2:x>1.02?1:0,rgb=q===2?(cb?[1,.3,0]:[1,.05,.05]):q===1?[1,.7,0]:cb?[.05,.45,1]:[.05,.8,.25];for(const o of i===N?[N,0]:[k])for(const s of[0,1])c.setXYZ(o*2+s,...rgb)}c.needsUpdate=true}
+ const g=SURF[S.surf].mu*WX[wx][S.surf]*9.81,need=new Float32Array(n+5);for(let j=n+3;j>=0;j--){const u=RL.V[(S.idx+j)%N];need[j]=Math.max(need[j+1],j*SEGL>4&&v>u*1.05?(v*v-u*u)/(2*(j*SEGL+3))/g:0)}RL.now=need[0];
+ for(let j=0;j<=n+3;j++){const i=S.idx+j,k=i%N,q=need[j]>.45?2:need[j]>.16?1:0,rgb=q===2?(cb?[1,.3,0]:[1,.05,.05]):q===1?[1,.7,0]:cb?[.05,.45,1]:[.05,.8,.25];for(const o of i===N?[N,0]:[k])for(const s of[0,1])c.setXYZ(o*2+s,...rgb)}c.needsUpdate=true}
 // ---------- Lessons: what they ask and how they are judged is in lessons.js; where they happen is worked out here from the circuit ----------
 const LES={on:false,id:'stop',run:null,prev:null,seen:{},prog:{},place:null,marks:[],get:()=>LESSONS.get(LES.id)};
 function loadProg(){LES.prog={};try{LES.prog=JSON.parse(localStorage.getItem('ckt-les-'+dkey())||'{}')||{}}catch(e){}const n=LESSONS.list.find(l=>!LES.prog[l.id]);if(n)LES.id=n.id;lesList()}
@@ -905,17 +923,17 @@ function strip(i,m,col,op){const n=Math.max(1,M(m)),pos=[],ix=[];for(let j=0;j<=
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(ix);const o=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6}));scene.add(o);LES.marks.push(o)}
 function clearMarks(){for(const o of LES.marks){scene.remove(o);o.geometry.dispose();o.material.dispose()}LES.marks=[]}
 function lessonGrid(){const l=LES.get();if(!LES.prev)LES.prev={track,wx};setTrack(l.track);setWx(l.wx,true);const p=LES.place=lessonPlace(l);p.par=l.kind==='laps'?0:l.kind==='box'?parTime(0,60)+1.2:parTime(p.i0,p.len);
- clearMarks();if(l.kind==='box'){strip(M(57),6,0x19c25a,.5);strip(M(59.5),1,0xffffff,.8)}else if(l.kind==='brake')strip(0,1.6,0xff2020,.75);else if(l.kind!=='laps')strip((p.i0+M(p.len))%N,1.2,0xffffff,.75);
+ clearMarks();if(l.kind==='box'){strip(M(55),10,0x19c25a,.5);strip(M(59.5),1,0xffffff,.8);strip(M(30),1,0xffd400,.75)}else if(l.kind==='brake')strip(0,1.6,0xff2020,.75);else if(l.kind!=='laps')strip((p.i0+M(p.len))%N,1.2,0xffffff,.75);
  reset(p.i0);nearest(true);Object.assign(TR,{lapC:{},nb:null,pend:null,F:newF(),off:false,spin:false,cur:-1});TR.F.mixed=l.kind!=='laps';
- LES.run={t:0,prog:0,pi:S.idx,off:0,wall:0,spin:0,drift:0,hb:false,box:-60,vline:0,early:0,stop:99,ideal:10,par:p.par,laps:[],fast:false,braked:null};
+ LES.run={g:0,t:0,prog:0,pi:S.idx,off:0,wall:0,spin:0,drift:0,hb:false,box:-60,vline:0,early:0,stop:99,ideal:10,par:p.par,laps:[],fast:false,braked:null};
  if(!LES.seen[l.id]){LES.seen[l.id]=1;showMenu(()=>({title:`Lesson ${LESSONS.list.indexOf(LES.get())+1}: ${LES.get().n}`,lines:[LES.get().goal,LES.get().tip],items:[{l:'Start lesson',go:closeDlg},{l:'Lesson',v:LES.get().n,step:d=>setLesson(cyc(LESSONS.list.map(q=>q.id),LES.id,d))},...(R.xr.isPresenting?[]:[{l:'Main menu',go:toStart}])]}))}
  else showTip(l.n,l.goal,'',7)}
-function lessonStep(h,v){const l=LES.get(),q=LES.run,p=LES.place;q.t+=h;const d=(S.idx-q.pi+N*1.5)%N-N/2;q.pi=S.idx;q.prog+=d;const m=q.prog*SEGL+S.al;if(v>3)q.fast=true;if(v>4)q.drift=Math.max(q.drift,Math.abs(S.beta)*57.3);if(S.hb&&v>3)q.hb=true;if(l.kind==='laps')return;
+function lessonStep(h,v){const l=LES.get(),q=LES.run,p=LES.place;q.t+=h;const d=(S.idx-q.pi+N*1.5)%N-N/2;q.pi=S.idx;q.prog+=d;if(S.surf==='grass'&&(q.g+=h)>.3)q.off=1;const m=q.prog*SEGL+S.al;if(v>3)q.fast=true;if(v>4)q.drift=Math.max(q.drift,Math.abs(S.beta)*57.3);if(S.hb&&v>3)q.hb=true;if(l.kind==='laps')return;
  const halt=q.fast&&v<.35&&S.thr<.1;
  if(l.kind==='box'){q.box=m-60;if((halt&&m>5)||m>85||q.t>40)lessonEnd()}
  else if(l.kind==='brake'){if(m<85){if(S.brk>.2){if(q.braked==null)q.braked=m}else q.braked=null}else{if(!q.vline){q.vline=v;q.early=q.braked==null?0:85-q.braked;q.ideal=Math.max(1,v*v/(2*9.81*S.mu))}q.stop=m-85;if(v<.35||q.stop>90)lessonEnd()}if(q.t>40)lessonEnd()}
  else if(m>=p.len||q.t>p.par*3+15)lessonEnd()}
-function lessonLap(L){const q=LES.run;if(!L.valid){q.laps=[];showTip(`Lap ${L.n} does not count (${L.why})`,'The count starts again. Drive at 90 percent.','bad',6);return}if(L.stand)return;q.laps.push(L.t);if(q.laps.length>3)q.laps.shift();if(LES.get().judge(q).pass)lessonEnd();else showTip(`Clean lap ${Math.min(q.laps.length,3)} of 3: ${fmt(L.t)}`,q.laps.length>2?'Clean, but the times are too far apart. Keep the same braking points.':'Same again.','good',6)}
+function lessonLap(L){const q=LES.run;if(!L.valid){q.laps=[];showTip(`Lap ${L.n} does not count (${L.why})`,'The count starts again. Drive at 90 percent.','bad',6);return}if(L.stand){showTip('Warm-up lap done','The next two laps count.','good',6);return}q.laps.push(L.t);if(q.laps.length>2)q.laps.shift();if(LES.get().judge(q).pass)lessonEnd();else showTip(`Clean lap 1 of 2: ${fmt(L.t)}`,q.laps.length>1?'Clean, but the times are too far apart. Keep the same braking points.':'Same again.','good',6)}
 function lessonEnd(){const l=LES.get(),q=LES.run,o=l.judge(q),was=LES.prog[l.id],i=LESSONS.list.indexOf(l),nx=LESSONS.list[i+1];LES.run=null;started=false;
  if(o.pass){LES.prog[l.id]={gold:o.gold||!!(was&&was.gold)};try{localStorage.setItem('ckt-les-'+dkey(),JSON.stringify(LES.prog))}catch(e){}lesList()}beep(o.pass?880:300,.3);
  const next={l:nx?'Next lesson: '+nx.n:'Race against computer drivers',go(){closeDlg();if(nx)setLesson(nx.id);else setMode('race');if(!started&&!CD.on)lineUp()}},again={l:o.pass&&!o.gold?'Try for gold':'Try again',go(){closeDlg();lineUp()}};
@@ -939,7 +957,7 @@ function recentre(){const s=R.xr.getSession&&R.xr.getSession(),ref=R.xr.getRefer
 function xrNav(){const s=R.xr.getSession&&R.xr.getSession();if(!s)return null;let k=null;for(const q of s.inputSources){const g=q.gamepad;if(!g)continue;const h='xn'+q.handedness,x=g.axes[2]||0,y=g.axes[3]||0;for(const[n,v]of[['up',y<-.6],['down',y>.6],['left',x<-.6],['right',x>.6],['ok',(g.buttons[0]?.value||0)>.6],['back',q.handedness==='right'&&g.buttons[5]?.pressed]])if(edge(h,n,!!v))k=n}return k}
 // ---------- Start lights ----------
 const CD={on:false,t:0,lit:0,hold:0};
-function lineUp(){started=false;hideTip();clearMarks();LES.run=null;if(LES.on)lessonGrid();else if(RACE.on)grid();else{reset(0);TR.F=newF();TR.F.mixed=false;Object.assign(TR,{lapC:{},nb:null,pend:null});T.sec=[];T.ns=0;T.mid=false;T.cur=[];G.cur=[]}
+function lineUp(){started=false;TR.run++;hideTip();clearMarks();LES.run=null;if(LES.on)lessonGrid();else if(RACE.on)grid();else{reset(0);TR.F=newF();TR.F.mixed=false;Object.assign(TR,{lapC:{},nb:null,pend:null});T.sec=[];T.ns=0;T.mid=false;T.cur=[];G.cur=[]}
  if($('start').hidden===false)return;CD.on=true;CD.t=0;CD.lit=0;CD.hold=.3+Math.random()*1.2;$('coach').textContent='Watch the start lights. Go when all five go out.'}
 function countdown(dt){CD.t+=dt;const n=Math.min(5,Math.floor(CD.t/.7));if(n!==CD.lit){CD.lit=n;lights.forEach((l,i)=>l.material.color.setHex(i<n?0xff1a1a:0x330606).multiplyScalar(i<n?6:1));if(n)beep(520,.12);$('cdl').hidden=false;[...$('cdl').children].forEach((e,i)=>e.classList.toggle('on',i<n));vrTip(n)}
  if(CD.lit===5&&CD.t>3.5+CD.hold){CD.on=false;$('cdl').hidden=true;vrTip();lights.forEach(l=>l.material.color.setHex(0x330606));started=true;T.lap=RACE.on?0:1;T.t=0;T.lapStart=0;T.secStart=0;TR.pend=null;beep(880,.25);$('coach').textContent='Lights out. Go!';setTimeout(()=>{$('legend').hidden=true},9000)}}
@@ -949,7 +967,7 @@ function countdown(dt){CD.t+=dt;const n=Math.min(5,Math.floor(CD.t/.7));if(n!==C
 // sets that share. Nobody is slowed down or sped up to stay near the player.
 const ME=S,LEVELS={rookie:{n:'Rookie',g:.23,jit:.07},club:{n:'Club',g:.31,jit:.04},pro:{n:'Pro',g:.6,jit:.02}};
 const CREW=[['Ada',0xd42020],['Bram',0x1f6fe0],['Chidi',0x2fae4a],['Dana',0xf2f2f2],['Eero',0x8b3fd6],['Faye',0xff7ab8],['Goro',0x20242a]];
-const RACE={on:false,n:5,level:'club',laps:3,t:0,npc:[],all:[],order:[],over:false,V:null,tick:0,hold:0,cool:0},EDGE=W/2-1.4;
+const RACE={on:false,n:5,level:'club',laps:3,t:0,npc:[],all:[],order:[],over:false,pen:0,V:null,tick:0,hold:0,cool:0},EDGE=W/2-1.4;
 RACE.me={s:ME,name:'You',col:0x16a3ad};
 try{const q=JSON.parse(localStorage.getItem('ckt-race')||'{}');if([1,3,5,7].includes(q.n))RACE.n=q.n;if(Object.hasOwn(LEVELS,q.level))RACE.level=q.level;if([3,5,10].includes(q.laps))RACE.laps=q.laps;
  RACE.on=(new URLSearchParams(location.search).get('mode')||q.mode)==='race'}catch(e){}
@@ -1005,7 +1023,7 @@ function grid(){racingLine();speedPlan();clearRace();const me=RACE.me;RACE.npc=C
  [...RACE.npc,me].forEach((k,j)=>{const i=N-Math.round((4+j*4)/SEGL),lat=j%2?2.2:-2.2;Object.assign(k,{prog:i-N,pi:i,b:-1,tm:[],fin:0,best:null,lapAt:null,place:j+1});
   asKart(k,()=>{reset(i);[S.x,S.z]=offPt(i,lat);S.lat=lat;S.thr=S.brk=0;step(1/240,{thr:0,brk:0,st:0,hb:0})})});HELP.k=0;
  for(const k of RACE.npc)npcModel(k);
- Object.assign(RACE,{t:0,over:false,order:[...RACE.npc,me],hold:0,cool:0});Object.assign(T,{sec:[],ns:0,mid:false,cur:[]});Object.assign(TR,{lapC:{},nb:null,pend:null,F:newF(),inc:0,tipT:-99});G.cur=[];hist.length=0;logT=0;
+ Object.assign(RACE,{t:0,over:false,pen:0,order:[...RACE.npc,me],hold:0,cool:0});Object.assign(T,{sec:[],ns:0,mid:false,cur:[]});Object.assign(TR,{lapC:{},nb:null,pend:null,F:newF(),inc:0,tipT:-99});G.cur=[];hist.length=0;logT=0;
  camPos.set(ME.x-Math.sin(ME.psi)*6,ME.y+2.7,ME.z-Math.cos(ME.psi)*6);raceUI()}
 function clearRace(){for(const g of NPCG)if(g)g.visible=false;RACE.npc=[];RACE.all=[];RACE.order=[];RACE.over=false;npcAudio()}
 function raceStep(h){RACE.t+=h;RACE.tick++;
@@ -1014,7 +1032,7 @@ function raceStep(h){RACE.t+=h;RACE.tick++;
  for(const k of A){const i=k.s.idx,d=(i-k.pi+N*1.5)%N-N/2,was=k.prog;k.pi=i;k.prog+=d;while(k.b<Math.floor(k.prog/10))k.tm[++k.b]=RACE.t; // when it first passed each point, for time gaps
   if(k.fin||k.prog<0)continue;const lap=Math.floor(k.prog/N);if(k.lapAt==null)k.lapAt=[0,RACE.t];
   else if(lap>k.lapAt[0]){const lt=RACE.t-k.lapAt[1];if(!k.best||lt<k.best)k.best=lt;k.lapAt=[lap,RACE.t]}
-  if(k.prog>=RACE.laps*N){k.fin=RACE.t;if(k===RACE.me)raceOver()}}}
+  if(k.prog>=RACE.laps*N){k.fin=RACE.t+(k===RACE.me?RACE.pen:0);if(k===RACE.me)raceOver()}}}
 function rank(){RACE.order=RACE.all.slice().sort((a,b)=>(a.fin||1e9)-(b.fin||1e9)||b.prog-a.prog);RACE.order.forEach((k,i)=>k.place=i+1)}
 // seconds from a back to b, from when each passed the same point
 function gapOf(a,b){if(a.fin&&b.fin)return b.fin-a.fin;const t=a.tm[b.b];return t==null?null:Math.max(0,(b.fin||RACE.t)-t)}
@@ -1023,20 +1041,20 @@ const hex=c=>'#'+c.toString(16).padStart(6,'0');
 function raceUI(){const on=RACE.on&&RACE.all.length>0;$('cPos').hidden=$('board').hidden=!on;if(!on)return;rank();const me=RACE.me;$('cPos').textContent=`P${me.place}/${RACE.all.length}`;
  $('board').innerHTML=RACE.order.map(k=>{const g=k===me?null:k.place<me.place?gapOf(k,me):gapOf(me,k);
   return `<div${k===me?' class="me"':''}><b>${k.place}</b><i style="background:${hex(k.col)}"></i><span>${k.name}</span><em>${k===me||g==null?'':(k.place<me.place?'-':'+')+g.toFixed(1)}</em></div>`}).join('');
- if(MENU.on&&RACE.over&&R.xr.isPresenting&&/^You finished/.test(MENU.title)){MENU.lines=MENU.page().lines;vrPanel()}
- const tb=$('resRows');if(tb&&$('rep').classList.contains('open'))tb.innerHTML=resRows()}
+ if(MENU.on&&RACE.over&&R.xr.isPresenting&&/^You finished/.test(MENU.title)){MENU.lines=MENU.page().lines;MENU.title=`You finished ${me.place} of ${RACE.all.length}`;vrPanel()}
+ const tb=$('resRows');if(tb&&$('rep').classList.contains('open')){tb.innerHTML=resRows();$('repT').textContent=`You finished ${me.place} of ${RACE.all.length}`}}
 function resRows(){const w=RACE.order[0];return RACE.order.map(k=>`<tr${k===RACE.me?' class="best"':''}><td>${k.place}</td><td style="text-align:left">${k.name}</td><td>${!k.fin?'Still racing':k===w?fmt(k.fin):'+'+(k.fin-w.fin).toFixed(2)}</td><td>${fmt(k.best)}</td></tr>`).join('')}
 function raceOver(){RACE.over=true;rank();const me=RACE.me,n=RACE.all.length,up=RACE.order[me.place-2],hits=TR.ev.filter(e=>e.type==='kart').length,next={rookie:'Club',club:'Pro'}[RACE.level];
- const say=me.place===1?(next?`You won. Try ${next} level next.`:'You won at the hardest level.'):`${(me.fin-up.fin).toFixed(2)} s behind ${up.name}.`;
- if(R.xr.isPresenting){showMenu(()=>({title:`You finished ${me.place} of ${n}`,lines:[say,...RACE.order.slice(0,8).map(k=>`${k.place}. ${k.name}  ${k.fin?fmt(k.fin):'still racing'}`)],items:[{l:'Race again',go(){closeDlg();lineUp()}},{l:'Menu',go(){showMenu(mainMenu)}}]}));return}
+ const say=(RACE.pen?`Penalties: ${RACE.pen} s. `:'')+(me.place===1?(next?`You won. Try ${next} level next.`:'You won at the hardest level.'):`${(me.fin-up.fin).toFixed(2)} s behind ${up.name}.`);
+ if(R.xr.isPresenting){showMenu(()=>({title:`You finished ${me.place} of ${n}`,lines:[say,...RACE.order.slice(0,8).map(k=>`${k.place}. ${k.name}  ${k.fin?fmt(k.fin):'still racing'}`)],items:[{l:'Race again',go(){closeDlg();lineUp()}},{l:'Menu',go(){MENU.on=false;showMenu(mainMenu)}}]}));raceDlg=true;return}
  openDlg(`<h2 id="repT">You finished ${me.place} of ${n}</h2><div class="lbl">${TRACKS[track].n} · ${LEVELS[RACE.level].n} · ${RACE.laps} laps · contacts this session: ${hits}</div><p>${say}</p>
  <div class="scroll"><table><thead><tr><th>Place</th><th style="text-align:left">Driver</th><th>Time</th><th>Best lap</th></tr></thead><tbody id="resRows">${resRows()}</tbody></table></div>
- <div class="row" style="margin-top:16px"><button class="pri" id="resAgain">Race again</button><button id="resRep">Session report</button><button id="resClose">Keep driving</button></div>`);
+ <div class="row" style="margin-top:16px"><button class="pri" id="resAgain">Race again</button><button id="resRep">Session report</button><button id="resClose">Keep driving</button></div>`,true);
  const box=$('repBox');box.tabIndex=-1;box.style.outline='none';box.focus();
- $('resAgain').onclick=()=>{closeDlg();lineUp()};$('resRep').onclick=openReport;$('resClose').onclick=closeDlg}
+ $('resAgain').onclick=()=>{closeDlg();lineUp()};$('resRep').onclick=()=>openReport();$('resClose').onclick=closeDlg}
 // after the flag: the kart coasts to a stop behind the results. In a headset there is no results page, so holding the handbrake starts the next race
 function afterFlag(inp,dt){if(!RACE.on||!RACE.over)return inp;if(R.xr.isPresenting){RACE.hold=inp.hb?RACE.hold+dt:0;if(RACE.hold>2){closeDlg();lineUp();return inp}if(!dlgOpen())return inp}
- return dlgOpen()?{thr:0,brk:.35,st:clamp(-Math.sin(ME.psi-Math.atan2(tang[ME.idx].x,tang[ME.idx].z))*2,-1,1),hb:0}:inp}
+ return raceDlg?{thr:0,brk:.35,st:clamp(-Math.sin(ME.psi-Math.atan2(tang[ME.idx].x,tang[ME.idx].z))*2,-1,1),hb:0}:inp}
 // opponents' karts: the player's model in other colours. Beyond 30 m a coarse copy made by snapping corners to a grid is drawn instead, in one piece
 const NPCG=[];
 function npcGeo(col){const pick=MW.npc,c=new THREE.Color(col).convertSRGBToLinear(),dark=c.clone().multiplyScalar(.45),paint={Body:c,Frame:dark,Suit:dark,Number:new THREE.Color(1,1,1)};
@@ -1075,7 +1093,7 @@ function setMode(m){LES.on=m==='lessons';if(!LES.on){LES.run=null;clearMarks();i
 function setRace(o){Object.assign(RACE,o);if(!RACE.on)clearRace();syncRace();raceUI();if(started||CD.on)lineUp()}
 for(const e of document.querySelectorAll('[data-r]'))e.onchange=()=>{setRace({[e.dataset.r]:e.dataset.r==='level'?e.value:+e.value});e.blur()};
 $('mode').onchange=e=>{setMode(e.target.value);e.target.blur()};$('modePick').onchange=e=>{if(e.target.name==='mode')setMode(e.target.value)};
-loadProg();{let m='';try{m=new URLSearchParams(location.search).get('mode')||JSON.parse(localStorage.getItem('ckt-race')||'{}').mode}catch(e){}LES.on=m==='lessons'}syncRace();
+loadProg();{let m='';try{m=new URLSearchParams(location.search).get('mode')||JSON.parse(localStorage.getItem('ckt-race')||'{}').mode}catch(e){}LES.on=!m||m==='lessons'}syncRace();
 // ---------- Sound: engine, tyres, gravel, wind (Web Audio, synthesised) ----------
 const AU={ctx:null,on:SET.vol>0};
 function noiseBuf(c){const b=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b}
@@ -1104,7 +1122,7 @@ let byKeys=false;function padVis(){document.body.classList.toggle('nopad',SET.pa
 function usedKeys(){if(!byKeys){byKeys=true;padVis()}}addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&byKeys){byKeys=false;padVis()}},true);bindSet('sPad','pad',()=>padVis());
 $('ghostOn').checked=SET.ghost;$('ghostOn').onchange=e=>saveSet({ghost:e.target.checked});$('tiltInv').checked=SET.tiltInv;$('tiltInv').onchange=e=>saveSet({tiltInv:e.target.checked});
 $('gbox').value=SET.gears==='manual'?'manual':'auto';S.auto=SET.gears!=='manual';
-$('drv').value=SET.driver;$('drv').onchange=e=>{saveSet({driver:e.target.value.trim()});loadProg();newSession();syncRace()};
+$('drv').value=SET.driver;$('drv').onchange=e=>{keepReport();saveSet({driver:e.target.value.trim()});loadProg();newSession();syncRace()};
 $('circ').innerHTML=Object.entries(CIRCUITS).map(([k,c])=>`<option value="${k}">${c.n}</option>`).join('');$('circ').value=circuit;
 $('circ').onchange=e=>{saveSet({circuit:e.target.value,driver:$('drv').value.trim()});const u=new URL(location.href);u.searchParams.delete('circuit');location.replace(u)}; // the whole landscape is built around the circuit, so load again
 let gfxMode='auto';try{gfxMode=new URLSearchParams(location.search).get('gfx')||localStorage.getItem('ckt-gfx')||'auto'}catch(e){}if(!['high','light'].includes(gfxMode))gfxMode='auto';$('gfxq').value=gfxMode;

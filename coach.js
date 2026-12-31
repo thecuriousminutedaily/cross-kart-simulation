@@ -50,7 +50,7 @@ function review(laps,refs,corners){
  const sd=ts.length>1?Math.sqrt(ts.reduce((a,t)=>a+(t-avg)**2,0)/(ts.length-1)):null;
  const all=laps.filter(l=>l.valid),best=all.length?Math.min(...all.map(l=>l.t)):null,quick=laps.length?Math.min(...laps.map(l=>l.t)):null;
  const secs=[0,1,2].map(k=>{const v=laps.filter(l=>!(l.secOff||[])[k]).map(l=>l.s[k]);return v.length?Math.min(...v):null}),theo=secs.every(has)?mean(secs)*3:null;
- const cs=corners.map(c=>{const b=refs[c.id]||null,xs=laps.flatMap(l=>l.corners.filter(x=>x.id===c.id&&!(l.stand&&c.first)).map(x=>({lap:l.n,r:x}))),by={};let lost=0;
+ const cs=corners.map(c=>{const b=refs[c.id]||null,xs=laps.flatMap(l=>l.corners.filter(x=>x.id===c.id&&!(l.stand&&c.first)).map(x=>({lap:l.uid==null?l.n:l.uid,r:x}))),by={};let lost=0;
   for(const x of xs){const loss=b?Math.max(0,x.r.ct-b.ct):0,d=diagnose(x.r,b);lost+=loss;if(!d)continue;const e=by[d.code]=by[d.code]||{code:d.code,sum:0,n:0,top:-1,d:null,lap:0};e.sum+=loss;e.n++;if(loss>e.top){e.top=loss;e.d=d;e.lap=x.lap}}
   const rank=Object.values(by).sort((p,q)=>q.sum-p.sum||q.n-p.n),main=rank[0]||null;
   return{c,b,n:xs.length,loss:xs.length?lost/xs.length:0,main,bad:xs.filter(x=>!clean(x.r)).length}});
